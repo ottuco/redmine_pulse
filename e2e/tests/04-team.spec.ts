@@ -11,6 +11,15 @@ const rows = (page: Page) => page.getByTestId('person-row');
 const row = (page: Page, name: string) => page.locator(`[data-person="${name}"]`);
 const roleItem = (page: Page, label: string) => page.getByTestId('role-filter').getByRole('button', { name: new RegExp(`^${label}\\b`) });
 const total = (page: Page, key: 'working' | 'waiting' | 'finished' | 'stale') => page.locator(`[data-total="${key}"]`);
+const totalNum = (page: Page, key: 'working' | 'waiting' | 'finished' | 'stale') => total(page, key).locator('dd');
+const totalLabel = (page: Page, key: 'working' | 'waiting' | 'finished' | 'stale') => total(page, key).locator('dt');
+// A role's people from the seed (everyone of a seeded role holds 3 or more tickets, so the table lists them all):
+// [working, waiting, finished 7 days, finished 30 days, untouched] summed over the role (every role when `key` is null).
+const roleSum = (key: string | null) => {
+  const mine = PEOPLE.filter(([, role]) => key === null || role === key);
+  const add = (i: number) => mine.reduce((sum, person) => sum + (person[i] as number), 0);
+  return { working: add(2), waiting: add(3), finished7: add(4), finished30: add(5), stale: add(6) };
+};
 const label = (key: string) => ROLES.find(([k]) => k === key)![1];
 
 async function openTeam(page: Page, path = '/pulse/team') {
@@ -43,6 +52,7 @@ test('team: Everyone lists the seeded people with 3 or more open tickets, most w
 
   await expect(page.getByRole('tab', { name: 'Team' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team');
+  await expect(page.getByTestId('role-lede')).toHaveText('9 people have 3 or more open tickets, sorted by what they are working on now.');
   await expect(rows(page).getByTestId('person-name')).toHaveText(PEOPLE.map(([name]) => name));
   for (const [name, role, working, waiting, finished7, , stale] of PEOPLE) {
     const r = row(page, name);
@@ -117,34 +127,62 @@ test('team: an unknown role in the address falls back to Everyone and leaves the
   await expect(page).toHaveURL(/\/pulse\/team\?days=30$/);
 });
 
-test('team: the four totals follow the selection and match the role rows', async ({ as }) => {
+test('team: the four totals follow the selection (exact figures from the seed)', async ({ as }) => {
   const page = await as('teo');
   await openTeam(page);
-  const { roles } = await teamPayload(page);
-  const sum = (pick: (r: (typeof roles)[number]) => number) => roles.reduce((s, r) => s + pick(r), 0);
 
-  await expect(total(page, 'working')).toContainText(fmt(sum((r) => r.counts.working ?? 0)));
-  await expect(total(page, 'waiting')).toContainText(fmt(sum((r) => r.counts.waiting ?? 0)));
-  await expect(total(page, 'finished')).toContainText(fmt(sum((r) => r.finished)));
-  await expect(total(page, 'stale')).toContainText(fmt(sum((r) => r.stale_30d)));
-  await expect(total(page, 'finished')).toContainText('Finished, last 7 days');
-  await expect(total(page, 'stale')).toContainText('Untouched 30+ days');
+  // Everyone: 43 being worked on, 18 waiting, 33 finished, 10 untouched (7 days)
+  const everyone = roleSum(null);
+  expect(everyone).toMatchObject({ working: 43, waiting: 18, finished7: 33, finished30: 44, stale: 10 });
+  await expect(totalNum(page, 'working')).toHaveText('43');
+  await expect(totalNum(page, 'waiting')).toHaveText('18');
+  await expect(totalNum(page, 'finished')).toHaveText('33');
+  await expect(totalNum(page, 'stale')).toHaveText('10');
+  await expect(totalLabel(page, 'working')).toHaveText('Being worked on');
+  await expect(totalLabel(page, 'waiting')).toHaveText('Waiting on someone');
+  await expect(totalLabel(page, 'finished')).toHaveText('Finished, last 7 days');
+  await expect(totalLabel(page, 'stale')).toHaveText('Untouched 30+ days');
 
-  // Developers, from the seed: 24 finished and 2 untouched (and what the payload says for the rest)
-  await roleItem(page, 'Developers').click();
-  const devs = roles.find((r) => r.key === 'devs')!;
-  await expect(total(page, 'working')).toContainText(fmt(devs.counts.working ?? 0));
-  await expect(total(page, 'waiting')).toContainText(fmt(devs.counts.waiting ?? 0));
-  await expect(total(page, 'finished')).toContainText('24');
-  await expect(total(page, 'stale')).toContainText('2');
-  await expect(rows(page)).toHaveCount(3);
+  // every role, from its people and the seeded role rows
+  for (const [key, name, , , finished, untouched] of ROLES) {
+    await roleItem(page, name).click();
+    const sums = roleSum(key);
+    await expect(totalNum(page, 'working')).toHaveText(String(sums.working));
+    await expect(totalNum(page, 'waiting')).toHaveText(String(sums.waiting));
+    await expect(totalNum(page, 'finished')).toHaveText(String(finished));
+    await expect(totalNum(page, 'stale')).toHaveText(String(untouched));
+    expect(sums.finished7).toBe(finished);
+    expect(sums.stale).toBe(untouched);
+  }
 
-  // 30 days: the finished total and the column change, never "this week"
+  // 30 days: the label, the column and the figures change, never "this week"
   await page.goto('/pulse/team?days=30&role=devs');
-  await expect(total(page, 'finished')).toContainText('Finished, last 30 days');
-  await expect(total(page, 'finished')).toContainText('30');
+  await expect(totalLabel(page, 'finished')).toHaveText('Finished, last 30 days');
+  await expect(totalNum(page, 'finished')).toHaveText('30');
   await expect(page.getByRole('columnheader', { name: 'Finished, last 30 days' })).toBeVisible();
+  await roleItem(page, 'Everyone').click();
+  await expect(totalNum(page, 'finished')).toHaveText('44');
   await expect(page.getByText(/this week/i)).toHaveCount(0);
+});
+
+test('team: the totals are links to Redmine lists; the exact ones match, Finished says it is approximate', async ({ as }) => {
+  const page = await as('teo');
+  await openTeam(page);
+  const link = (key: 'working' | 'waiting' | 'finished' | 'stale') => totalNum(page, key).getByRole('link');
+
+  expect(await listTotal(page, link('working'))).toBe(43);
+  expect(await listTotal(page, link('waiting'))).toBe(18);
+  expect(await listTotal(page, link('stale'))).toBe(10);
+  await expect(link('finished')).toHaveAttribute('target', '_blank');
+  await link('finished').focus();
+  await expect(page.getByRole('tooltip').filter({ hasText: 'Approximate' })).toBeVisible();
+  await link('working').focus();
+  await expect(page.getByRole('tooltip').filter({ hasText: 'Approximate' })).toHaveCount(0);
+
+  await roleItem(page, 'Developers').click();
+  expect(await listTotal(page, link('working'))).toBe(30);
+  expect(await listTotal(page, link('waiting'))).toBe(3);
+  expect(await listTotal(page, link('stale'))).toBe(2);
 });
 
 test('team: Finished for teo is the seeded credit (Done while assigned to him, then released by mira)', async ({ as }) => {
@@ -242,7 +280,9 @@ test('team: a role nobody holds tickets in says so, and a viewer who can open no
   await openPulse(page, '/pulse/team');
   await expect(rows(page)).toHaveCount(0);
   await expect(page.getByTestId('people-empty')).toBeVisible();
-  await expect(total(page, 'working')).toContainText('0');
+  await expect(totalNum(page, 'working')).toHaveText('0');
+  await expect(totalNum(page, 'finished')).toHaveText('0');
+  await expect(page.getByTestId('people-empty')).toHaveText('No one has 3 or more open tickets right now.');
   await expect(page.getByTestId('role-filter').getByRole('button')).toHaveCount(ROLES.length + 1);
 });
 
@@ -265,9 +305,23 @@ test('team: keyboard, the filter is one tab stop, arrows move and Enter chooses,
     return found;
   });
   expect(clipping).toEqual([]);
-  // the ring is a box-shadow (the shadcn item has no outline)
-  await expect(roleItem(page, 'Developers')).toBeFocused();
-  expect(await roleItem(page, 'Developers').evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');
+  // the ring is a box-shadow (the shadcn item has no outline): 2 px when the keyboard focus is on the item, also on
+  // the chosen one (whose resting ring is 1 px)
+  const shadow = (label: string) => roleItem(page, label).evaluate((el) => getComputedStyle(el).boxShadow);
+  const chosen = roleItem(page, 'Developers');
+  await expect(chosen).toBeFocused();
+  // (the item eases between its looks, so each reading polls until it settles)
+  await expect.poll(() => shadow('Developers')).toMatch(/0px 0px 0px 2px/);
+  await chosen.evaluate((el) => (el as HTMLElement).blur());
+  await expect.poll(() => shadow('Developers')).toMatch(/0px 0px 0px 1px/);
+  expect(await shadow('Developers')).not.toMatch(/0px 0px 0px 2px/);
+  // a not chosen item: no ring at rest, 2 px with the keyboard on it
+  expect(await shadow('QA')).not.toMatch(/0px 0px 0px [12]px/);
+  await chosen.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(roleItem(page, 'QA')).toBeFocused();
+  await expect.poll(() => shadow('QA')).toMatch(/0px 0px 0px 2px/);
 });
 
 test('team: at 375 px the bar, Finished and Untouched are dropped; Person, being worked on and waiting stay, nothing scrolls sideways', async ({ as }) => {

@@ -73,7 +73,7 @@ const securityInRows = computed(() => trackerRows.value.some((r) => r.note))
 
 const roleRows = computed<BarRow[]>(() =>
   (data.value?.roles ?? []).map((r) => ({
-    key: r.key, label: r.label, sublabel: o.value.roleSub(r.people, r.finished), counts: r.counts, total: r.total,
+    key: r.key, label: r.label, sublabel: o.value.roleSub(r.people, r.finished.n), counts: r.counts, total: r.total,
     to: { path: '/team', query: filters.query({ role: r.key }) },
   })),
 )

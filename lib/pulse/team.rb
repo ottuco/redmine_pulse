@@ -16,7 +16,18 @@ module Pulse
     end
 
     def to_h
-      { meta: @scope.meta, roles: roles, people: people, unmapped: unmapped }
+      { meta: @scope.meta, roles: roles, everyone: everyone, people: people, unmapped: unmapped }
+    end
+
+    # The same row over the union of every role's people (key 'everyone'): the Team page's totals when no role is
+    # chosen. Its numbers are the roles' sums and its links list all those people as assignees.
+    def everyone
+      @everyone ||= begin
+        keys = @role_map.display_order
+        ids = keys.flat_map { |key| role_ids(key) }.uniq
+        listed = keys.flat_map { |key| listed_ids(key) }.uniq
+        role_row('everyone', ids, listed, people: roles.sum { |row| row[:people] })
+      end
     end
 
     # One row per role in display order (by position, 'other' last).
@@ -97,16 +108,25 @@ module Pulse
       key == Roles::OTHER ? unmapped_ids.size : @role_map.user_ids(key, active: true).size
     end
 
-    def role_row(key)
-      ids = role_ids(key)
+    # The people a role's links list one by one: only the ones with an open ticket can be in a list, and for
+    # Other (which could be hundreds of idle accounts) only those are named.
+    def listed_ids(key)
+      key == Roles::OTHER ? unmapped_ids : role_ids(key)
+    end
+
+    def role_row(key, ids = role_ids(key), listed = listed_ids(key), people: people_in(key))
       counts = BUCKETS.to_h { |bucket| [bucket, ids.sum { |id| open_counts.dig(id, bucket) || 0 }] }
-      # a role's link lists its people one by one; only the ones with an open ticket can be in the list
-      listed = key == Roles::OTHER ? unmapped_ids : ids
+      mine = { 'assigned_to_id' => ['=', listed] }
       {
-        key: key, label: @role_map.label(key), people: people_in(key), counts: counts,
-        total: filter('assigned_to_id' => ['=', listed], 'status_id' => ['o']).num(counts.values.sum),
-        finished: ids.sum { |id| finished_counts.fetch(id, 0) },
-        stale_30d: ids.sum { |id| stale_counts.fetch(id, 0) }
+        key: key, label: key == 'everyone' ? I18n.t('pulse.roles.everyone') : @role_map.label(key), people: people, counts: counts,
+        total: filter(mine.merge('status_id' => ['o'])).num(counts.values.sum),
+        working: bucket_num(mine, :working, counts),
+        waiting: bucket_num(mine, :waiting, counts),
+        # as a person's: the nearest list is the tickets in those statuses touched in the period
+        finished: filter('assigned_to_id' => ['=', ids], 'status_id' => ['=', @settings.finished_status_ids],
+                         'updated_on' => ['>t-', [@scope.days - 1]]).num(ids.sum { |id| finished_counts.fetch(id, 0) }, exact: false),
+        stale_30d: filter(mine.merge('status_id' => ['o'], 'updated_on' => ['<t-', [Tallies::STALE_DAYS]]))
+          .num(ids.sum { |id| stale_counts.fetch(id, 0) })
       }
     end
 

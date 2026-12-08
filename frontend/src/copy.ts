@@ -121,9 +121,9 @@ export const copy = {
   team: {
     filter: 'Filter by role',
     everyone: 'Everyone',
-    lede: (shown: number, role: string | null) =>
-      `${role ? `${role}: ` : ''}${shown} ${shown === 1 ? 'person has' : 'people have'} several open tickets, sorted by what they are working on now.`,
-    empty: (role: string | null) => `${role ? `No one in ${role}` : 'No one'} has several open tickets right now.`,
+    lede: (shown: number, role: string | null, min: number) =>
+      `${role ? `${role}: ` : ''}${shown} ${shown === 1 ? 'person has' : 'people have'} ${min} or more open tickets, sorted by what they are working on now.`,
+    empty: (role: string | null, min: number) => `${role ? `No one in ${role}` : 'No one'} has ${min} or more open tickets right now.`,
     totals: {
       working: 'Being worked on',
       waiting: 'Waiting on someone',

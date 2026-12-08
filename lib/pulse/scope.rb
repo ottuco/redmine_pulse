@@ -89,7 +89,7 @@ module Pulse
     # Every Meta field except computed_at and refresh_after (the API adds those).
     def meta
       {
-        days: days, today: today.iso8601, cache_minutes: @settings.cache_minutes,
+        days: days, today: today.iso8601, cache_minutes: @settings.cache_minutes, team_min_open: @settings.team_min_open,
         project: project_visible? ? project_summary(project) : hidden_project_summary,
         projects: nested_projects,
         viewer: { id: user.id, name: user.name, admin: user.admin? },

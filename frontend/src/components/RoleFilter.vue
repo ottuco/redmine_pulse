@@ -20,7 +20,7 @@ function choose(value: unknown) {
 const item =
   'h-auto min-w-0 cursor-pointer gap-[7px] rounded-[9px]! border-0 bg-transparent px-3.5 py-[7px] text-[15px] font-[550] text-ink-2 ' +
   'hover:bg-transparent hover:text-ink data-[state=on]:bg-white data-[state=on]:text-ink data-[state=on]:ring-1 data-[state=on]:ring-line-2 ' +
-  'focus-visible:ring-2 focus-visible:ring-working focus-visible:data-[state=on]:ring-working'
+  'focus-visible:ring-2 focus-visible:ring-working focus-visible:data-[state=on]:ring-2 focus-visible:data-[state=on]:ring-working'
 </script>
 
 <template>

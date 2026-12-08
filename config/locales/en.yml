@@ -4,6 +4,7 @@ en:
   pulse:
     roles:
       other: Other
+      everyone: Everyone
     overview:
       released: Released
       other_trackers:

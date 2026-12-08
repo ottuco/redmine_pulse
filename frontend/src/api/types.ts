@@ -2,13 +2,14 @@
 // All dates are ISO YYYY-MM-DD in the viewer's time zone; times are ISO 8601 UTC.
 // Additions to the plan's contract: `projects[].identifier`, the value the `project` query parameter takes;
 // `security.tracker_id` and `security.tracker_name`, to put the Security task facts under its row; `meta.cache_minutes`;
-// `stage.kind` and `stage.tag_new`; `working`.
+// `stage.kind` and `stage.tag_new`; `working`; `meta.team_min_open`; role rows carry `working`, `waiting`, `finished` and `stale_30d` as Nums, and the Team has `everyone` (a role row over all roles).
 
 export type Bucket = 'working' | 'waiting' | 'done' | 'new' | 'hold' | 'other'
 export type Counts = Partial<Record<Bucket | 'closed', number>>
 export interface Num { n: number; url: string | null; exact: boolean }
 export interface Meta {
   computed_at: string; refresh_after: string | null; days: 7 | 30; today: string
+  team_min_open: number                                      // open tickets a person needs to be listed on the Team page
   cache_minutes: number                                      // how long figures are kept before a recount
   project: { id: number; name: string; identifier: string }
   projects: { id: number; name: string; identifier: string; depth: number }[]   // the filter's nested list
@@ -19,7 +20,7 @@ export interface Stage {
   label: string; kind: Bucket | 'released'; tag_new: boolean      // kind: the stage's colour; tag_new: the settings mark it new to the team
   now: Num; moved_in: Num | null; reopened: number | null
 }
-export interface RoleRow { key: string; label: string; people: number; counts: Counts; total: Num; finished: number; stale_30d: number }
+export interface RoleRow { key: string; label: string; people: number; counts: Counts; total: Num; working: Num; waiting: Num; finished: Num; stale_30d: Num }
 export interface Overview {
   meta: Meta
   pipeline: Stage[]                    // settings.pipeline order; last = released (now = moves in period)
@@ -46,4 +47,4 @@ export interface Initiatives {
 }
 export interface Person { id: number; name: string; role: string; me: boolean; counts: Counts
                           working: Num; waiting: Num; finished: Num; stale_30d: Num }
-export interface Team { meta: Meta; roles: RoleRow[]; people: Person[]; unmapped: number }
+export interface Team { meta: Meta; roles: RoleRow[]; everyone: RoleRow; people: Person[]; unmapped: number }

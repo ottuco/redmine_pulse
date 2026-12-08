@@ -36,6 +36,14 @@ class ScopeTest < Redmine::IntegrationTest
     assert_equal 12, JSON.parse(response.body)['meta']['cache_minutes']
   end
 
+  def test_meta_says_how_many_open_tickets_make_a_row_on_the_team_page
+    @world.configure!('team_min_open' => 5)
+    log_user('jsmith', 'jsmith')
+    get '/pulse/api/overview'
+
+    assert_equal 5, JSON.parse(response.body)['meta']['team_min_open']
+  end
+
   def test_unknown_api_path_is_not_the_page_shell
     log_user('jsmith', 'jsmith')
     get '/pulse/api/nope'

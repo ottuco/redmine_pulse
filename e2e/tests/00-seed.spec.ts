@@ -21,7 +21,7 @@ test('seed: the overview numbers', async ({ as }) => {
   expect(o.trackers.map((t: any) => [t.name, t.total.n])).toEqual(want.trackers);
   expect({ open: o.security.open.n, never_started: o.security.never_started.n, urgent: o.security.urgent.n,
            oldest_days: o.security.oldest_days, closed: o.security.closed }).toEqual(want.security);
-  expect(o.roles.map((r: any) => [r.key, r.label, r.people, r.total.n, r.finished, r.stale_30d])).toEqual(ROLES);
+  expect(o.roles.map((r: any) => [r.key, r.label, r.people, r.total.n, r.finished.n, r.stale_30d.n])).toEqual(ROLES);
 
   const thirty = await data(mira, 'overview?days=30');
   expect(thirty.pipeline[5].moved_in.n).toBe(OVERVIEW.all30.done[1]);
@@ -41,6 +41,9 @@ test('seed: team, the same for every viewer', async ({ as }) => {
     .toEqual(PEOPLE.map(([name, role, working, waiting, finished, , stale]) => [name, role, working, waiting, finished, stale]));
   expect(team.people.filter((p: any) => p.me).map((p: any) => p.name)).toEqual(['Ines Duarte']);
   expect(team.unmapped).toBe(UNMAPPED);
+  // Everyone: 43 being worked on, 18 waiting, 33 finished, 10 untouched
+  expect(['working', 'waiting', 'finished', 'stale_30d'].map((k) => team.everyone[k].n)).toEqual([43, 18, 33, 10]);
+  expect(team.meta.team_min_open).toBe(3);
   const thirty = await data(await as('ines'), 'team?days=30');
   expect(thirty.people.map((p: any) => p.finished.n)).toEqual(PEOPLE.map((p) => p[5]));
 });

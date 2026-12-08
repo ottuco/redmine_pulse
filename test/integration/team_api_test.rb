@@ -116,6 +116,43 @@ class TeamApiTest < Redmine::IntegrationTest
     assert_not_includes row(body, 'ops')['total']['url'], @world.dev.id.to_s
   end
 
+  # Every number of a role row (and of Everyone) has a Redmine list behind it that gives the same count; Finished is
+  # the nearest list and says so.
+  def test_role_and_everyone_numbers_match_their_lists
+    @world.devs.users << @world.devops
+    tickets(@world.devops, 2, status: @world.in_progress)
+    tickets(@world.devops, 1, status: @world.feedback)
+    tickets(@world.dev, 2, status: @world.in_review)
+    tickets(@world.dev, 1, status: @world.new, updated_on: @now - 40.days)
+    tickets(@world.tester, 3, status: @world.feedback, updated_on: @now - 50.days)
+    tickets(@world.outsider, 2, status: @world.in_progress)
+    tickets(@world.tester, 1, status: @world.on_hold)
+    tickets(@world.dev, 1, status: @world.released, closed_on: @now) # closed: not open
+    change(tickets(@world.dev, 1).first, at: @now - 1.hour, status: @world.done)
+    user = login
+    body = team
+    rows = body['roles'] + [body['everyone']]
+
+    assert_equal 'everyone', body['everyone']['key']
+    assert_equal 'Everyone', body['everyone']['label']
+    assert_equal body['roles'].sum { |r| r['people'] }, body['everyone']['people']
+    rows.each do |r|
+      %w[total working waiting stale_30d].each do |figure|
+        assert_matches_list(num(r[figure]), user, "#{r['key']} #{figure}")
+      end
+      assert_equal false, r['finished']['exact']
+      assert_equal true, (%w[total working waiting stale_30d].all? { |figure| r[figure]['exact'] })
+    end
+    %w[total working waiting stale_30d finished].each do |figure|
+      assert_equal body['roles'].sum { |r| r[figure]['n'] }, body['everyone'][figure]['n'], figure
+    end
+    assert_equal body['roles'].sum { |r| r['counts']['working'] }, body['everyone']['counts']['working']
+    assert_equal [3, 3, 3, 1], [row(body, 'ops')['total']['n'], row(body, 'qa')['waiting']['n'], row(body, 'qa')['stale_30d']['n'], body['everyone']['finished']['n']]
+    assert_includes body['everyone']['working']['url'], "v[assigned_to_id][]=#{@world.outsider.id}"
+    assert_includes row(body, 'devs')['finished']['url'], "v[assigned_to_id][]=#{@world.dev.id}"
+    assert_not_includes row(body, 'devs')['finished']['url'], "v[assigned_to_id][]=#{@world.tester.id}"
+  end
+
   def test_people_in_no_role_group_are_other_and_counted_as_unmapped
     tickets(@world.own_only, 2, status: @world.in_review)
     tickets(@world.outsider, 1, status: @world.feedback)
@@ -177,9 +214,9 @@ class TeamApiTest < Redmine::IntegrationTest
     login
     body = team
 
-    assert_equal 1, row(body, 'devs')['finished']
-    assert_equal 0, row(body, 'pms')['finished']
-    assert_equal 1, body['roles'].sum { |r| r['finished'] }
+    assert_equal 1, row(body, 'devs')['finished']['n']
+    assert_equal 0, row(body, 'pms')['finished']['n']
+    assert_equal 1, body['roles'].sum { |r| r['finished']['n'] }
   end
 
   def test_finished_rules
@@ -213,8 +250,8 @@ class TeamApiTest < Redmine::IntegrationTest
 
     assert_equal [0, 1, 1, 1, 1, 0], finished.call(week)
     assert_equal [1, 1, 1, 1, 1, 0], finished.call(month)
-    assert_equal 4, week['roles'].sum { |r| r['finished'] }
-    assert_equal 5, month['roles'].sum { |r| r['finished'] }
+    assert_equal 4, week['roles'].sum { |r| r['finished']['n'] }
+    assert_equal 5, month['roles'].sum { |r| r['finished']['n'] }
   end
 
   # Timestamps can be whole seconds: a journal made after the finishing one in the same second is later.
@@ -234,7 +271,7 @@ class TeamApiTest < Redmine::IntegrationTest
     body = team
 
     assert_equal [1, 1, 0, 0], [@world.dev, @world.tester, @world.pm, @world.devops].map { |user| person(body, user)['finished']['n'] }
-    assert_equal 2, body['roles'].sum { |r| r['finished'] }
+    assert_equal 2, body['roles'].sum { |r| r['finished']['n'] }
   end
 
   def test_finished_only_counts_tickets_the_viewer_can_open
@@ -243,12 +280,12 @@ class TeamApiTest < Redmine::IntegrationTest
     @world.api.update!(inherit_members: false)
     login(@world.dev)
 
-    assert_equal 0, row(team, 'qa')['finished']
+    assert_equal 0, row(team, 'qa')['finished']['n']
 
     reset!
     log_user('admin', 'admin')
 
-    assert_equal 1, row(team, 'qa')['finished']
+    assert_equal 1, row(team, 'qa')['finished']['n']
   end
 
   def test_people_threshold
@@ -311,8 +348,8 @@ class TeamApiTest < Redmine::IntegrationTest
     assert_equal 3, person(body, @world.dev)['stale_30d']['n']
     assert_equal 0, person(body, @world.devops)['stale_30d']['n']
     assert_matches_list(num(person(body, @world.dev)['stale_30d']), user)
-    assert_equal 3, row(body, 'devs')['stale_30d']
-    assert_equal 0, row(body, 'ops')['stale_30d']
+    assert_equal 3, row(body, 'devs')['stale_30d']['n']
+    assert_equal 0, row(body, 'ops')['stale_30d']['n']
   end
 
   def test_people_counts_respect_visibility
@@ -325,7 +362,7 @@ class TeamApiTest < Redmine::IntegrationTest
 
     assert_empty visible['people']
     assert_equal 1, row(visible, 'qa')['total']['n']
-    assert_equal 0, row(visible, 'qa')['stale_30d']
+    assert_equal 0, row(visible, 'qa')['stale_30d']['n']
 
     reset!
     log_user('admin', 'admin')
@@ -333,7 +370,7 @@ class TeamApiTest < Redmine::IntegrationTest
 
     assert_equal [@world.tester.id], admin['people'].map { |p| p['id'] }
     assert_equal 5, person(admin, @world.tester)['counts']['working']
-    assert_equal 1, row(admin, 'qa')['stale_30d']
+    assert_equal 1, row(admin, 'qa')['stale_30d']['n']
   end
 
   def test_groups_as_assignees_are_skipped
@@ -356,7 +393,7 @@ class TeamApiTest < Redmine::IntegrationTest
 
     assert_equal team['roles'], overview['roles']
     assert_equal 7, overview['roles'].size
-    assert_equal 1, row(overview, 'devs')['finished']
+    assert_equal 1, row(overview, 'devs')['finished']['n']
   end
 
   def test_viewer_without_memberships_gets_zeros
@@ -366,7 +403,7 @@ class TeamApiTest < Redmine::IntegrationTest
 
     assert_empty body['people']
     assert_equal %w[leads ops qa csd pms devs other], body['roles'].map { |r| r['key'] }
-    assert(body['roles'].all? { |r| r['total']['n'].zero? && r['finished'].zero? && r['stale_30d'].zero? })
+    assert(body['roles'].all? { |r| r['total']['n'].zero? && r['finished']['n'].zero? && r['stale_30d']['n'].zero? && r['working']['n'].zero? && r['waiting']['n'].zero? })
     assert(body['roles'].all? { |r| r['counts'].values.all?(&:zero?) })
     assert_equal 1, row(body, 'devs')['people']
   end
@@ -409,7 +446,7 @@ class TeamApiTest < Redmine::IntegrationTest
     @world.configure!
     body = team('days' => '30', 'project' => 'api')
 
-    assert_equal %w[meta roles people unmapped].sort, body.keys.sort
+    assert_equal %w[meta roles everyone people unmapped].sort, body.keys.sort
     assert_equal 30, body['meta']['days']
     assert_equal 'api', body['meta']['project']['identifier']
   end
