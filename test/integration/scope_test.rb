@@ -24,8 +24,8 @@ class ScopeTest < Redmine::IntegrationTest
     assert_equal 7, meta['days']
     assert_equal Date.current.iso8601, meta['today']
     assert_equal({ 'id' => 2, 'name' => 'John Smith', 'admin' => false }, meta['viewer'])
-    assert_nil meta['refresh_after']
     assert_match(/\A\d{4}-\d\d-\d\dT[\d:]+Z\z/, meta['computed_at'])
+    assert_equal Time.iso8601(meta['computed_at']) + 60, Time.iso8601(meta['refresh_after']) # a new payload: no recount yet
   end
 
   def test_unknown_api_path_is_not_the_page_shell

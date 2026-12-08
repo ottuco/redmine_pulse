@@ -24,11 +24,13 @@ class PulseApiController < ApplicationController
 
   private
 
-  # The page's payload for this viewer, period and project, with the time it was computed.
+  # The page's payload for this viewer, period and project: from the cache, or computed (see Pulse::Cache).
   def render_payload(page)
-    scope = Pulse::Scope.new(user: User.current, project_identifier: params[:project], days: days, settings: settings)
-    payload = page.new(scope).to_h
-    payload[:meta] = payload[:meta].merge(computed_at: Time.now.utc.iso8601, refresh_after: nil)
+    payload = Pulse::Cache.fetch(user: User.current, page: action_name, force: params[:refresh] == '1', settings: settings,
+                                 params: { days: days, project: params[:project] }) do
+      scope = Pulse::Scope.new(user: User.current, project_identifier: params[:project], days: days, settings: settings)
+      page.new(scope).to_h
+    end
     render json: payload
   end
 
