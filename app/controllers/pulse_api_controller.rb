@@ -11,13 +11,22 @@ class PulseApiController < ApplicationController
   end
 
   def overview
-    scope = Pulse::Scope.new(user: User.current, project_identifier: params[:project], days: days, settings: settings)
-    payload = Pulse::Overview.new(scope).to_h
-    payload[:meta] = payload[:meta].merge(computed_at: Time.now.utc.iso8601, refresh_after: nil)
-    render json: payload
+    render_payload Pulse::Overview
+  end
+
+  def team
+    render_payload Pulse::Team
   end
 
   private
+
+  # The page's payload for this viewer, period and project, with the time it was computed.
+  def render_payload(page)
+    scope = Pulse::Scope.new(user: User.current, project_identifier: params[:project], days: days, settings: settings)
+    payload = page.new(scope).to_h
+    payload[:meta] = payload[:meta].merge(computed_at: Time.now.utc.iso8601, refresh_after: nil)
+    render json: payload
+  end
 
   def require_viewer
     render json: { error: 'unauthorized' }, status: :unauthorized unless User.current.logged?

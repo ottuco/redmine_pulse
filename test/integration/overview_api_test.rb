@@ -284,7 +284,8 @@ class OverviewApiTest < Redmine::IntegrationTest
     assert_equal 0, body['gauges']['fresh']
     assert_equal 0, body['security']['open']['n']
     assert_nil body['security']['oldest_days']
-    assert_equal [], body['roles']
+    assert_equal 7, body['roles'].size
+    assert(body['roles'].all? { |r| r['total']['n'].zero? && r['total']['url'].nil? })
   end
 
   def test_initiatives_project_is_excluded

@@ -76,7 +76,14 @@ module Pulse
     # False for a viewer who cannot open the project (the default root, when they only belong to a sub-project):
     # its issue list answers 403, and its name stays private.
     def project_visible?
-      project.visible?(user)
+      return @project_visible if defined?(@project_visible)
+
+      @project_visible = project.visible?(user)
+    end
+
+    # Something several numbers of one request share, worked out once (the block runs on the first call).
+    def shared(name)
+      (@shared ||= {}).fetch(name) { @shared[name] = yield }
     end
 
     # Every Meta field except computed_at and refresh_after (the API adds those).

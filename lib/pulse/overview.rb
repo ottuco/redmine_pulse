@@ -2,20 +2,21 @@
 
 module Pulse
   # The Overview page's numbers for one viewer and period, in the shape of the API's Overview type
-  # (`roles` and the initiative gauges are filled in by later steps).
+  # (`roles` are the Team's; the initiative gauges are filled in by a later step).
   #
   # Exact numbers come from Filter (Redmine's own IssueQuery, so each opens the list it counts) through a few
   # grouped queries: tickets per status (all, and the untouched ones), and per tracker (open, then per bucket).
   # Status changes and the weekly series come from History.
   class Overview
     BUCKETS = Settings::BUCKETS.map(&:to_sym).freeze
-    STALE_DAYS = 30
+    STALE_DAYS = Tallies::STALE_DAYS
     MAX_TRACKERS = 7
 
     def initialize(scope)
       @scope = scope
       @settings = scope.settings
       @history = History.new(scope)
+      @tallies = Tallies.for(scope)
     end
 
     def to_h
@@ -31,7 +32,7 @@ module Pulse
         weeks: @history.weekly(weeks: 8),
         trackers: trackers,
         security: security,
-        roles: []
+        roles: Team.new(@scope).roles
       }
     end
 
@@ -50,14 +51,15 @@ module Pulse
       ids.sum { |id| counts.fetch(id, 0) }
     end
 
-    # Tickets per status, every status (open or closed), so a stage may be any status.
+    # Tickets per status, every status (open or closed), so a stage may be any status. Summed from the
+    # per-assignee counts the Team reads too (one query for both).
     def status_counts
-      @status_counts ||= filter('status_id' => ['*']).count_by('status')
+      @status_counts ||= @tallies.by_status(@tallies.all)
     end
 
     # The same for the tickets untouched for STALE_DAYS or more.
     def stale_counts
-      @stale_counts ||= filter('status_id' => ['*'], 'updated_on' => ['<t-', [STALE_DAYS]]).count_by('status')
+      @stale_counts ||= @tallies.by_status(@tallies.stale)
     end
 
     def open_status_ids

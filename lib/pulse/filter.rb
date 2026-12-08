@@ -38,12 +38,15 @@ module Pulse
     end
 
     # Counts per `group` ('status', 'tracker' or 'assigned_to'): { id => count }, with nil for unassigned.
-    # The query's own scope grouped on the id column (Query#result_count_by_group would load every record).
-    def count_by(group)
-      column = GROUPS.fetch(group) { raise ArgumentError, "cannot group by #{group}" }
+    # With several groups the keys are arrays: count_by('assigned_to', 'status') => { [user_id, status_id] => count }.
+    # The query's own scope grouped on the id columns (Query#result_count_by_group would load every record).
+    def count_by(*groups)
+      raise ArgumentError, 'nothing to group by' if groups.empty?
+
+      columns = groups.map { |group| GROUPS.fetch(group) { raise ArgumentError, "cannot group by #{group}" } }
       return {} if empty?
 
-      with_query { |query| query.base_scope.group(column).count }
+      with_query { |query| query.base_scope.group(*columns).count }
     end
 
     # The number and its link. Pass `known` when the count came from a grouped query already; `exact: false`

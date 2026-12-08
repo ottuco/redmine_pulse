@@ -2,6 +2,8 @@ en:
   label_pulse: Pulse
   label_pulse_all_projects: All projects you can open
   pulse:
+    roles:
+      other: Other
     overview:
       released: Released
       other_trackers:

@@ -31,6 +31,22 @@ module Pulse
       groups.map { |ids| ids.empty? ? 0 : counts.next }
     end
 
+    # Tickets that reached Done, Released or Closed in the period (not Rejected), credited to whoever was the
+    # assignee when they first did: { user id => count }. A ticket counts once, at its first such move in the
+    # period. The assignee at that move is the latest assignee change at or before it (the same journal
+    # included); with none before it, the old value of the first change after it; with no change at all, the
+    # current assignee. Unassigned tickets credit nobody.
+    def finished
+      moved = first_finished_moves
+      return {} if moved.empty?
+
+      changes = assignee_changes(moved.keys)
+      moved.each_with_object(Hash.new(0)) do |(issue_id, (at, current)), credits|
+        user_id = assignee_at(changes[issue_id], at, current)
+        credits[user_id] += 1 if user_id
+      end
+    end
+
     # Opened and closed tickets per calendar week (Monday to Sunday, the viewer's zone), the last `weeks`
     # weeks, oldest first. The current week is partial unless today is a Sunday.
     def weekly(weeks: 8)
@@ -64,6 +80,38 @@ module Pulse
       visible.joins(journals: :details)
              .where(journals: { created_on: @scope.from_time...@scope.to_time })
              .where(journal_details: { property: 'attr', prop_key: 'status_id' })
+    end
+
+    # { issue id => [time of its first finished move in the period, its current assignee id] }
+    def first_finished_moves
+      ids = @scope.settings.finished_status_ids.map(&:to_s)
+      return {} if ids.empty?
+
+      rows = moves.where(journal_details: { value: ids }).pluck('issues.id', 'journals.created_on', 'issues.assigned_to_id')
+      rows.each_with_object({}) do |(id, at, assigned), earliest|
+        earliest[id] = [at, assigned] if earliest[id].nil? || at < earliest[id].first
+      end
+    end
+
+    # { issue id => [[time, journal id, old assignee id, new assignee id], ...] } oldest first. The ids are
+    # those of tickets finished in the period, a bounded set, read in slices.
+    def assignee_changes(issue_ids)
+      issue_ids.each_slice(500).flat_map do |slice|
+        JournalDetail.joins(:journal)
+                     .where(journals: { journalized_type: 'Issue', journalized_id: slice })
+                     .where(property: 'attr', prop_key: 'assigned_to_id')
+                     .pluck('journals.journalized_id', 'journals.created_on', 'journals.id', :old_value, :value)
+      end.group_by(&:first).transform_values do |list|
+        list.sort_by { |(_id, at, journal_id)| [at, journal_id] }
+            .map { |(_id, at, journal_id, old, value)| [at, journal_id, old.presence&.to_i, value.presence&.to_i] }
+      end
+    end
+
+    def assignee_at(changes, at, current)
+      return current if changes.blank?
+
+      before = changes.select { |(time, *)| time <= at }.last
+      before ? before[3] : changes.first[2]
     end
 
     def week_column(field, from, to)
