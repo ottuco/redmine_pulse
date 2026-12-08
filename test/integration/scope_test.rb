@@ -28,6 +28,14 @@ class ScopeTest < Redmine::IntegrationTest
     assert_equal Time.iso8601(meta['computed_at']) + 60, Time.iso8601(meta['refresh_after']) # a new payload: no recount yet
   end
 
+  def test_meta_says_how_long_figures_are_kept
+    @world.configure!('cache_minutes' => 12)
+    log_user('jsmith', 'jsmith')
+    get '/pulse/api/overview'
+
+    assert_equal 12, JSON.parse(response.body)['meta']['cache_minutes']
+  end
+
   def test_unknown_api_path_is_not_the_page_shell
     log_user('jsmith', 'jsmith')
     get '/pulse/api/nope'

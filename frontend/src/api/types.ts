@@ -1,12 +1,14 @@
 // The API contract, shared with the Ruby payload classes (lib/pulse/*): the same keys, snake_case.
 // All dates are ISO YYYY-MM-DD in the viewer's time zone; times are ISO 8601 UTC.
-// One addition to the plan's contract: `projects[].identifier`, the value the `project` query parameter takes.
+// Additions to the plan's contract: `projects[].identifier`, the value the `project` query parameter takes;
+// `security.tracker_id` and `security.tracker_name`, to put the Security task facts under its row; `meta.cache_minutes`.
 
 export type Bucket = 'working' | 'waiting' | 'done' | 'new' | 'hold' | 'other'
 export type Counts = Partial<Record<Bucket | 'closed', number>>
 export interface Num { n: number; url: string | null; exact: boolean }
 export interface Meta {
   computed_at: string; refresh_after: string | null; days: 7 | 30; today: string
+  cache_minutes: number                                      // how long figures are kept before a recount
   project: { id: number; name: string; identifier: string }
   projects: { id: number; name: string; identifier: string; depth: number }[]   // the filter's nested list
   viewer: { id: number; name: string; admin: boolean }
@@ -23,7 +25,7 @@ export interface Overview {
             initiatives_on_time: number | null; initiatives_active: number | null }
   weeks: { start: string; opened: number; closed: number; partial: boolean }[]   // 8, oldest first
   trackers: { id: number | null; name: string; counts: Counts; total: Num }[]     // top 7 + "Other N" (id null)
-  security: { open: Num; never_started: Num; urgent: Num; oldest_days: number | null; closed: number } | null
+  security: { tracker_id: number; tracker_name: string | null; open: Num; never_started: Num; urgent: Num; oldest_days: number | null; closed: number } | null
   roles: RoleRow[]
 }
 export interface Initiative {

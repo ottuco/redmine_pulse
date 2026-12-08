@@ -82,17 +82,18 @@ function onAction() {
   <TooltipProvider :delay-duration="150">
     <Tabs :model-value="page" activation-mode="manual" class="block">
       <TopBar :home="props.config.home" :page="page" :meta="meta" :refreshing="refreshing" @refresh="load(true)" />
-      <TabsContent :value="page" as-child>
-        <main class="mx-auto max-w-[1240px] px-4 pt-9 pb-24 sm:px-8" :aria-busy="loading">
+      <main class="mx-auto max-w-[1240px] px-4 pt-9 pb-24 sm:px-8" :aria-busy="loading">
+        <!-- the selected tab's panel sits inside <main>, so <main> stays a landmark; the panel is not a tab stop -->
+        <TabsContent :value="page" tabindex="-1" class="outline-none">
           <StateMessage v-if="message" :title="message.title" :body="message.body" :action="message.action" @action="onAction" />
           <template v-else>
             <Warnings v-if="meta?.viewer.admin" :warnings="meta.warnings" />
             <RouterView />
             <p v-if="loading && !data" role="status" class="mt-6 text-ink-3">{{ copy.state.loading }}</p>
           </template>
-          <Footer />
-        </main>
-      </TabsContent>
+        </TabsContent>
+        <Footer :minutes="meta?.cache_minutes" />
+      </main>
     </Tabs>
   </TooltipProvider>
 </template>

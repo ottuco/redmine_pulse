@@ -163,6 +163,7 @@ class OverviewApiTest < Redmine::IntegrationTest
     user = login
     security = overview['security']
 
+    assert_equal [@world.security.id, @world.security.name], security.values_at('tracker_id', 'tracker_name')
     assert_equal 4, security['open']['n']
     assert_equal 3, security['never_started']['n']
     assert_equal 1, security['urgent']['n']

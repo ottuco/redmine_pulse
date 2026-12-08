@@ -133,6 +133,40 @@
   }
 }
 
+/* The charts (Unovis) read their look from these variables: our font and colours, no motion. */
+.trend {
+  --vis-font-family: var(--font-sans);
+  --vis-axis-font-family: var(--font-sans);
+  --vis-axis-tick-label-color: var(--ink-2);
+  --vis-axis-tick-label-font-size: 11px;
+  --vis-axis-grid-color: var(--line);
+  --vis-axis-domain-color: var(--line-2);
+  --vis-crosshair-line-stroke-color: var(--line-2);
+  --vis-crosshair-line-stroke-dasharray: none;
+  --vis-crosshair-circle-stroke-color: #fff;
+  --vis-crosshair-circle-stroke-width: 2px;
+  --vis-scatter-point-label-text-font-size: 12px;
+  --vis-scatter-point-label-text-font-weight: 600;
+  --vis-scatter-stroke-color: #fff;
+  --vis-scatter-stroke-width: 2px;
+  --vis-tooltip-background-color: var(--ink);
+  --vis-tooltip-text-color: #fff;
+  --vis-tooltip-border-color: transparent;
+  --vis-tooltip-border-radius: 8px;
+  --vis-tooltip-padding: 7px 10px;
+  --vis-tooltip-box-shadow: none;
+  --vis-tooltip-backdrop-filter: none;
+}
+.pulse-tip {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.35;
+  max-width: 260px;
+}
+.pulse-tip b {
+  font-weight: 600;
+}
+
 /* The pipeline bars grow once on first load (700 ms) and nothing else moves; reduced motion turns it all off. */
 @keyframes grow {
   from {

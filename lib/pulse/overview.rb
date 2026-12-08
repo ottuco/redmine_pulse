@@ -165,6 +165,7 @@ module Pulse
       counts = security_counts
       tracker = { 'tracker_id' => ['=', [id]] }
       {
+        tracker_id: id, tracker_name: Tracker.find_by(id: id)&.name,
         open: filter(tracker.merge('status_id' => ['o'])).num(counts[:open]),
         never_started: filter(tracker.merge('status_id' => ['=', @settings.statuses_in(:new)])).num(counts[:new]),
         urgent: filter(urgent_filters(id)).num(counts[:urgent]),

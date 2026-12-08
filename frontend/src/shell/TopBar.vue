@@ -26,7 +26,8 @@ const paths: Record<PageName, string> = { overview: '/', initiatives: '/initiati
 const ROOT = '__root__'
 const projectOptions = computed(() => {
   const list = props.meta?.projects ?? []
-  const rootName = list[0]?.depth === 0 ? list[0].name : (props.meta?.project.name ?? '')
+  // a viewer who cannot open the root has no entry for it: "everything" is then named by the generic label
+  const rootName = list[0]?.depth === 0 ? list[0].name : copy.filters.allProjects
   const below = list.filter((p) => p.depth > 0)
   return [{ value: ROOT, label: rootName, depth: 0 }, ...below.map((p) => ({ value: p.identifier, label: p.name, depth: p.depth }))]
 })
@@ -120,7 +121,7 @@ const pill = 'h-auto min-w-0 rounded-full border-line-2 bg-white py-1.5 pr-2.5 p
               {{ stamp }}
             </button>
           </TooltipTrigger>
-          <TooltipContent side="bottom" align="end">{{ canRefresh ? copy.stamp.tip : copy.stamp.tipWait }}</TooltipContent>
+          <TooltipContent side="bottom" align="end">{{ canRefresh ? copy.stamp.tip(meta.cache_minutes) : copy.stamp.tipWait }}</TooltipContent>
         </Tooltip>
       </div>
     </div>

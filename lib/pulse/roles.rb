@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Pulse
-  # Who is what: a person's role comes from the Orbit groups mapped in the settings, first match wins
+  # Who is what: a person's role comes from the groups mapped in the settings, first match wins
   # (the order of the settings' `roles` array); anyone else is 'other'. Redmine's own roles are not used.
   class Roles
     OTHER = 'other'

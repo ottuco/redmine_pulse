@@ -24,6 +24,21 @@ test('shell: three tabs, Overview selected, the mark goes back to Redmine', asyn
   expect(errors).toEqual([]);
 });
 
+test('shell: main is a landmark, its tab panel is not an extra tab stop, and a bad period is dropped', async ({ as }) => {
+  const page = await as('teo');
+  await openPulse(page, '/pulse?days=14');
+  // anything but 7 or 30 is read as 7 and leaves the address
+  await expect(page).not.toHaveURL(/days=/);
+  await expect(page.getByRole('combobox', { name: 'Period' })).toHaveText('Last 7 days');
+
+  const main = page.getByRole('main');
+  await expect(main).toHaveCount(1);
+  const panel = main.getByRole('tabpanel');
+  await expect(panel).toHaveCount(1);
+  await expect(panel).toHaveAttribute('tabindex', '-1');
+  await expect(tab(page, 'Overview')).toHaveAttribute('aria-controls', (await panel.getAttribute('id')) ?? '');
+});
+
 test('shell: tabs switch without a page load and keep the filters', async ({ as }) => {
   const page = await as('teo');
   const errors = watchErrors(page);

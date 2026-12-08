@@ -29,7 +29,7 @@ export function useFilters() {
     }
     const nextDays = patch.days === undefined ? undefined : patch.days === 7 ? null : String(patch.days)
     return {
-      ...pick('days', nextDays, one(route.query.days)),
+      ...pick('days', nextDays, days.value === 30 ? '30' : undefined),
       ...pick('project', patch.project, project.value),
       ...pick('role', patch.role, role.value),
     }
