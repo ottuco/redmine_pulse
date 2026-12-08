@@ -1,2 +1,24 @@
 en:
   label_pulse: Pulse
+  pulse:
+    settings:
+      help: "Pulse is configured with one JSON document. Ids are Redmine ids (projects, statuses, trackers, groups, priorities, custom fields)."
+      errors: "Pulse is not ready. Fix these, then save again:"
+      warnings: "Pulse ignored these, which no longer exist or are not valid:"
+      config: Settings (JSON)
+      not_json: "the settings are not valid JSON: %{message}"
+      not_object: "the settings must be a JSON object"
+      no_root: "root_project_id is not set"
+      root_missing: "root project %{id} not found"
+      no_buckets: "buckets is empty: map at least one status to a bucket"
+      missing: "%{key}: %{kind} %{id} not found"
+      invalid_id: "%{key}: %{value} is not an id"
+      invalid_bucket: "buckets: status %{id} has an unknown bucket %{bucket}"
+      invalid_entry: "%{key}: an entry is not valid and was skipped"
+      kind:
+        project: project
+        status: status
+        tracker: tracker
+        group: group
+        priority: priority
+        field: custom field

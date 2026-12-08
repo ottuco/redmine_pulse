@@ -1,0 +1,111 @@
+# frozen_string_literal: true
+
+module Pulse
+  # What one viewer looks at: the project (the root, or one project inside its tree) and the period.
+  # The tree is the root project's, without archived projects and without the Initiatives project.
+  class Scope
+    class NotFound < StandardError; end
+
+    attr_reader :user, :days, :project
+
+    def initialize(user:, project_identifier: nil, days: 7)
+      @user = user
+      @days = days
+      @settings = Settings.current
+      @root = Project.find_by(id: @settings.root_project_id) or raise NotFound, 'root project'
+      @project = find_project(project_identifier)
+    end
+
+    # The viewer's own day (their time zone, else the server's), as Redmine's own filters read it.
+    def today
+      user.today
+    end
+
+    def from
+      today - (days - 1)
+    end
+
+    # Start of the first day of the period, in UTC.
+    def from_time
+      start_of(from)
+    end
+
+    # Start of the day after today, in UTC: the period is from_time up to, not including, this.
+    def to_time
+      start_of(today + 1)
+    end
+
+    # Ids of the projects whose tickets count: the project and the active ones below it, except Initiatives.
+    def project_ids
+      tree.select { |p| p.lft >= project.lft && p.rgt <= project.rgt }.map(&:id)
+    end
+
+    # The query parameters every Pulse list starts from: the project's issue list, every subproject
+    # except Initiatives (all of them when no Initiatives project is set).
+    def base_params
+      initiatives_id = @settings.initiatives_project_id
+      {
+        'set_filter' => '1', 'project_id' => project.identifier, 'f' => ['subproject_id'],
+        'op' => { 'subproject_id' => initiatives_id ? '!' : '*' },
+        'v' => initiatives_id ? { 'subproject_id' => [initiatives_id.to_s] } : {}
+      }
+    end
+
+    # Runs the block with the viewer as User.current, as Redmine's queries read it.
+    def as_viewer
+      previous = User.current
+      User.current = user
+      yield
+    ensure
+      User.current = previous
+    end
+
+    # Every Meta field except computed_at and refresh_after (the API adds those).
+    def meta
+      {
+        days: days, today: today.iso8601,
+        project: project_summary(project),
+        projects: nested_projects,
+        viewer: { id: user.id, name: user.name, admin: user.admin? },
+        warnings: user.admin? ? @settings.warnings : []
+      }
+    end
+
+    private
+
+    def find_project(identifier)
+      return @root if identifier.blank? || identifier == @root.identifier
+
+      found = tree.find { |p| p.identifier == identifier }
+      raise NotFound, identifier unless found&.visible?(user)
+
+      found
+    end
+
+    # The root and everything below it, in tree order.
+    def tree
+      @tree ||= @root.self_and_descendants.where(status: [Project::STATUS_ACTIVE, Project::STATUS_CLOSED])
+                     .reorder(:lft).to_a.reject { |p| p.id == @settings.initiatives_project_id }
+    end
+
+    def start_of(date)
+      zone = user.time_zone
+      (zone ? zone.local(date.year, date.month, date.day) : Time.local(date.year, date.month, date.day)).utc
+    end
+
+    def project_summary(record)
+      { id: record.id, name: record.name, identifier: record.identifier }
+    end
+
+    # The projects the viewer can open, with their depth below the root.
+    def nested_projects
+      open_rgts = []
+      tree.filter_map do |p|
+        open_rgts.pop while open_rgts.any? && open_rgts.last < p.lft
+        depth = open_rgts.size
+        open_rgts.push(p.rgt)
+        { id: p.id, name: p.name, depth: depth } if p.visible?(user)
+      end
+    end
+  end
+end

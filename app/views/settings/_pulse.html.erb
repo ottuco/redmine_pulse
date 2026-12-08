@@ -1,0 +1,26 @@
+<% pulse = Pulse::Settings.current %>
+<p><%= l('pulse.settings.help') %></p>
+
+<% if pulse.errors.any? %>
+  <div class="pulse-errors flash error">
+    <p><%= l('pulse.settings.errors') %></p>
+    <ul>
+      <% pulse.errors.each do |message| %><li><%= message %></li><% end %>
+    </ul>
+  </div>
+<% end %>
+
+<% if pulse.warnings.any? %>
+  <div class="pulse-warnings flash warning">
+    <p><%= l('pulse.settings.warnings') %></p>
+    <ul>
+      <% pulse.warnings.each do |message| %><li><%= message %></li><% end %>
+    </ul>
+  </div>
+<% end %>
+
+<p>
+  <label for="settings_config"><%= l('pulse.settings.config') %></label>
+  <%= text_area_tag 'settings[config]', Setting.plugin_pulse['config'].to_s, id: 'settings_config', rows: 30, class: 'wiki-edit',
+                    style: 'width: 100%; font-family: monospace;', spellcheck: false %>
+</p>

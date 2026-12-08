@@ -4,6 +4,10 @@ Pulse adds a full-page view to Redmine at `/pulse`: live ticket counts for a tea
 
 Pulse 0.1.0 is a scaffold: the page shell and the **Pulse** item in the top menu (for logged-in users). The pages themselves are coming.
 
+## Settings
+
+Administration > Plugins > Pulse: one JSON document with the root project, the Initiatives project, the bucket of each status, the pipeline stages, the security tracker, the groups behind each role and the initiative custom fields. Pulse is not ready (the data answers 503 `not_configured`) until the JSON is valid and has a root project and at least one bucket. An id that no longer exists (a deleted status, group or field) is skipped and listed under the textarea, and shown to admins in the page's data. Defaults and the full shape: `Pulse::Settings::DEFAULTS` in `lib/pulse/settings.rb`.
+
 ## Install
 
 ```sh

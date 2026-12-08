@@ -5,11 +5,13 @@ A Redmine plugin (id `pulse`, folder `plugins/pulse`) that adds a full-page "Pul
 ## Layout
 
 - `init.rb`: registration, version, settings defaults, top menu item.
-- `lib/pulse/settings.rb`: the settings defaults (one JSON string, `Pulse::Settings::DEFAULTS`).
-- `config/routes.rb`: the page route. `config/locales/en.yml`: server-side text.
-- `app/controllers/pulse_controller.rb`: the page shell. `app/views/layouts/pulse.html.erb`: its own layout (no Redmine chrome).
+- `lib/pulse/settings.rb`: `Pulse::Settings`, the typed, checked view of the one JSON string in `Setting.plugin_pulse['config']` (`ready?`, `warnings`, bucket and role readers). `app/views/settings/_pulse.html.erb` is its settings page (one textarea, errors and warnings above it).
+- `lib/pulse/scope.rb`: `Pulse::Scope`, the viewer's project (inside the root tree, without Initiatives) and period in their time zone.
+- `lib/pulse/filter.rb`: `Pulse::Filter`, one issue-list filter giving the list's `url` and its `count` from Redmine's own `IssueQuery`, built from the same parameters, so a number and its list cannot disagree.
+- `config/routes.rb`: the data routes (above) and the page route. `config/locales/en.yml`: server-side text.
+- `app/controllers/pulse_controller.rb`: the page shell. `app/controllers/pulse_api_controller.rb`: the JSON (401, 503 `not_configured`, 404). `app/views/layouts/pulse.html.erb`: its own layout (no Redmine chrome).
 - `assets/javascripts/pulse.js`, `assets/stylesheets/pulse.css`: the app and its look.
-- `test/integration/`: Rails tests.
+- `test/integration/`: Rails tests. `test/support/world.rb` builds a small fictional company (`PulseWorld`); `assert_matches_list` (in `test/test_helper.rb`) checks a number against the list its link opens.
 
 ## Commands
 
