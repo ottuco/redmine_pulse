@@ -15,14 +15,17 @@ A Redmine plugin (id `pulse`, folder `plugins/pulse`) that adds a full-page "Pul
 - `lib/pulse/cache.rb`: `Pulse::Cache`, every API payload per viewer in `Rails.cache` for `cache_minutes`, and the forced recount (`?refresh=1`, allowed once an entry is 60 s old). The key holds only the viewer, page, params, time zone and locale (nothing that changes daily: FileStore deletes a file only when its key is read again); the entry also holds the viewer's day, the settings digest and the plugin version, and a mismatch recomputes under the same key. It owns `meta.computed_at` and `meta.refresh_after`. Logs `pulse: <page> computed in <ms> ms for user <id>` when it computes.
 - `config/routes.rb`: the data routes (above) and the page route. `config/locales/en.yml`: server-side text.
 - `app/controllers/pulse_controller.rb`: the page shell. `app/controllers/pulse_api_controller.rb`: the JSON (401, 503 `not_configured`, 404). `app/views/layouts/pulse.html.erb`: its own layout (no Redmine chrome).
-- `assets/javascripts/pulse.js`, `assets/stylesheets/pulse.css`: the app and its look.
-- `test/integration/`: Rails tests. `test/support/world.rb` builds a small fictional company (`PulseWorld`); `assert_matches_list` (in `test/test_helper.rb`) checks a number against the list its link opens.
+- `frontend/`: the Vue 3 + TypeScript app (Vite, Tailwind v4, shadcn-vue, Unovis). `src/main.ts` starts it from the layout's `data-config`; `src/api/types.ts` is the API contract (the same keys as the Ruby payloads); `src/api/client.ts` is the one place that talks to `/pulse/api/*` (401 or any HTML answer sends the viewer to log in again; 503, 404 and other failures become states of the shell); `src/router.ts` and `src/composables/useFilters.ts` keep the page and the filters (`days`, `project`, `role`) in the address; `src/AppShell.vue` (with `src/shell/*`) is the top bar, tabs, filters, "Updated N min ago" button, warnings, footer and error states, loads the current page's data and hands it to the page through `usePageData`; `src/pages/*` are the three pages; `src/copy.ts` holds every word the app shows; `src/styles.css` holds the tokens (colours, font, motion). `src/components/ui/` is shadcn-vue's copied-in source.
+- `assets/javascripts/pulse.js`, `assets/stylesheets/pulse.css` and the font `assets/stylesheets/*.woff2`: the committed build of `frontend/` (never edit; see `.claude/rules/code.md`).
+- `test/integration/`: Rails tests. `test/e2e_seed.rb` is the fictional company the browser tests run on (`e2e/`: Playwright specs, `helpers/` for signing in and for the Pulse shell). `test/support/world.rb` builds a small fictional company (`PulseWorld`); `assert_matches_list` (in `test/test_helper.rb`) checks a number against the list its link opens.
 
 ## Commands
 
-All in Docker against a stock Redmine release; nothing is installed on the host.
+The tests run in Docker against a stock Redmine release; nothing of them is installed on the host. Only the front end build needs Node 22 and npm on the host.
 
 - `bin/test 6.1` and `bin/test 7.0`: integration tests plus a production boot check. `TEST=integration/<file>.rb` runs one file.
+- `bin/e2e 6.1` and `bin/e2e 7.0`: Playwright against a seeded Redmine (`GREP=shell` runs the matching specs, `KEEP=1` leaves the demo on http://127.0.0.1:3002). Docker only.
+- `cd frontend && npm ci && npm run typecheck && npm run build`: the front end (Node 22). The build writes into `assets/`; commit it with the source change. `npm run dev` rebuilds on every change.
 
 ## Rules
 

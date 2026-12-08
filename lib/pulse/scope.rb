@@ -129,7 +129,7 @@ module Pulse
         open_rgts.pop while open_rgts.any? && open_rgts.last < p.lft
         depth = open_rgts.size
         open_rgts.push(p.rgt)
-        { id: p.id, name: p.name, depth: depth } if p.visible?(user)
+        { id: p.id, name: p.name, identifier: p.identifier, depth: depth } if p.visible?(user)
       end
     end
   end

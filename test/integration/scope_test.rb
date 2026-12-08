@@ -90,6 +90,7 @@ class ScopeTest < Redmine::IntegrationTest
 
     projects = overview['meta']['projects']
     assert_equal [['eng', 0], ['api', 1]], projects.map { |p| [Project.find(p['id']).identifier, p['depth']] }
+    assert_equal %w[eng api], projects.map { |p| p['identifier'] }, 'the filter sends the identifier back as `project`'
   end
 
   def test_scope_dates_follow_days

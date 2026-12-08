@@ -1,0 +1,43 @@
+// The API contract, shared with the Ruby payload classes (lib/pulse/*): the same keys, snake_case.
+// All dates are ISO YYYY-MM-DD in the viewer's time zone; times are ISO 8601 UTC.
+// One addition to the plan's contract: `projects[].identifier`, the value the `project` query parameter takes.
+
+export type Bucket = 'working' | 'waiting' | 'done' | 'new' | 'hold' | 'other'
+export type Counts = Partial<Record<Bucket | 'closed', number>>
+export interface Num { n: number; url: string | null; exact: boolean }
+export interface Meta {
+  computed_at: string; refresh_after: string | null; days: 7 | 30; today: string
+  project: { id: number; name: string; identifier: string }
+  projects: { id: number; name: string; identifier: string; depth: number }[]   // the filter's nested list
+  viewer: { id: number; name: string; admin: boolean }
+  warnings: string[]                                          // non-empty only for admins
+}
+export interface Stage { label: string; now: Num; moved_in: Num | null; reopened: number | null }
+export interface RoleRow { key: string; label: string; people: number; counts: Counts; total: Num; finished: number; stale_30d: number }
+export interface Overview {
+  meta: Meta
+  pipeline: Stage[]                    // settings.pipeline order; last = released (now = moves in period)
+  waiting: Num; waiting_stale: Num; hold: Num; opened: Num; closed: Num
+  gauges: { closed: number; opened: number; fresh: number; open: number
+            security_started: number; security_open: number; security_new_urgent: number
+            initiatives_on_time: number | null; initiatives_active: number | null }
+  weeks: { start: string; opened: number; closed: number; partial: boolean }[]   // 8, oldest first
+  trackers: { id: number | null; name: string; counts: Counts; total: Num }[]     // top 7 + "Other N" (id null)
+  security: { open: Num; never_started: Num; urgent: Num; oldest_days: number | null; closed: number } | null
+  roles: RoleRow[]
+}
+export interface Initiative {
+  id: number; subject: string; url: string; status: { id: number; name: string }
+  owner: string | null; impact: string | null; stage: string | null; next_stage: string | null
+  health: 'healthy' | 'at_risk' | 'critical' | null; target: string | null; late_days: number | null
+  subs: { total: number; counts: Counts }; updates: number; last_activity: string | null; projects: string[]
+}
+export interface Initiatives {
+  meta: Meta; visible: boolean
+  groups: { status: { id: number; name: string }; items: Initiative[] }[]
+  impacts: string[]
+  facts: { active: number; late_active: number; late_healthy: number; with_subs: number; total: number }
+}
+export interface Person { id: number; name: string; role: string; me: boolean; counts: Counts
+                          working: Num; waiting: Num; finished: Num; stale_30d: Num }
+export interface Team { meta: Meta; roles: RoleRow[]; people: Person[]; unmapped: number }

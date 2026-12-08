@@ -8,7 +8,8 @@
 #   REPEAT=  run every test n times (stability check)
 #   APP_ONLY=1  start the seeded app, wait until it is ready and stop (no tests); use with KEEP=1
 #   KEEP=1   leave the seeded app running afterwards and publish it on http://127.0.0.1:3002, for a human or the
-#            demo (users sara and karim; password in test/e2e_seed.rb).
+#            demo (users mira, teo, ines, rafa, noor and zed; password in
+#            test/e2e_seed.rb).
 #            Stop it with: docker rm -f redmine-pulse-e2e-keep
 #
 # How: bin/test (SERVER=1 SEED=e2e) serves the app with the demo data on a Docker network; this
