@@ -52,8 +52,8 @@ module Pulse
     def open?
       return @open if defined?(@open)
 
-      project = Project.find_by(id: @settings.initiatives_project_id) if @settings.initiatives_project_id
-      @open = !project.nil? && project.visible?(@scope.user)
+      @project = Project.find_by(id: @settings.initiatives_project_id) if @settings.initiatives_project_id
+      @open = !@project.nil? && @project.visible?(@scope.user)
     end
 
     def active?(status_id)
@@ -160,10 +160,12 @@ module Pulse
       end
     end
 
-    # { custom field id => format } of the initiative fields the viewer may see.
+    # { custom field id => format } of the initiative fields the viewer may see in the Initiatives project (where
+    # every initiative lives), as Redmine decides it for the issue page: IssueCustomField#visible_by?.
     def visible_fields
-      @visible_fields ||= IssueCustomField.visible(@scope.user).where(id: @settings.initiative_fields.values)
-                                          .pluck(:id, :field_format).to_h
+      @visible_fields ||= IssueCustomField.where(id: @settings.initiative_fields.values).includes(:roles)
+                                          .select { |field| field.visible_by?(@project, @scope.user) }
+                                          .to_h { |field| [field.id, field.field_format] }
     end
 
     def user_owner?

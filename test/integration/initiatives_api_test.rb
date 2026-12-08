@@ -37,11 +37,12 @@ class InitiativesApiTest < Redmine::IntegrationTest
   end
 
   # A note on a ticket at `at`.
-  def note(issue, at:, by: @world.dev)
+  def note(issue, at:, by: @world.dev, private: false)
     previous = User.current
     User.current = by
     issue = Issue.find(issue.id)
     issue.init_journal(by, 'an update')
+    issue.current_journal.private_notes = true if private
     issue.save!
     Journal.where(id: issue.current_journal.id).update_all(created_on: at)
   ensure
@@ -392,20 +393,84 @@ class InitiativesApiTest < Redmine::IntegrationTest
     end
   end
 
-  # The queries one computation runs, and its payload as JSON.
+  # A user who holds `role` in each of the given projects (and nothing else).
+  def member(login, memberships)
+    user = User.create!(login: login, firstname: login.capitalize, lastname: 'Pulse', mail: "#{login}@example.test",
+                        password: PulseWorld::PASSWORD, password_confirmation: PulseWorld::PASSWORD, language: 'en')
+    memberships.each { |project, role| Member.create!(project: project, principal: user, roles: [role]) }
+    user
+  end
+
+  # A field only some roles may see is judged in the Initiatives project, where the initiatives live: a role held
+  # in another project does not unlock it.
+  def test_a_restricted_field_follows_the_role_in_the_initiatives_project
+    role = Role.create!(name: 'Pulse insider', permissions: %i[view_issues], issues_visibility: 'all')
+    elsewhere = member('elsewhere_viewer', @world.initiatives => @world.member_role, @world.api => role)
+    inside = member('inside_viewer', @world.initiatives => role)
+    one = initiative(target: @today + 2, impact: 'High')
+    [fields[:impact], fields[:target]].each { |field| field.update!(visible: false, role_ids: [role.id]) }
+
+    log_user(elsewhere.login, PulseWorld::PASSWORD)
+    row = item(initiatives, one)
+    assert_nil row['impact']
+    assert_nil row['target']
+    assert_equal [], initiatives['impacts']
+    assert_equal [0, 1], overview.values_at('gauges').map { |g| g.values_at('initiatives_on_time', 'initiatives_active') }.first
+
+    reset!
+    log_user(inside.login, PulseWorld::PASSWORD)
+    row = item(initiatives, one)
+    assert_equal 'High', row['impact']
+    assert_equal (@today + 2).iso8601, row['target']
+    assert_equal [1, 1], overview['gauges'].values_at('initiatives_on_time', 'initiatives_active')
+  end
+
+  # Journals the viewer cannot see do not count: a project they cannot open, an archived project, a private note
+  # by someone else.
+  def test_journals_the_viewer_cannot_see_do_not_count
+    login
+    one = initiative
+    shown = child(one)
+    note(shown, at: @now - 3.days)
+    base = item(initiatives, one)
+
+    hidden = child(one, project: @world.other_root)
+    note(hidden, at: @now - 1.hour)
+    old = Project.create!(name: 'Retired', identifier: 'retired', parent: @world.eng, is_public: false,
+                          tracker_ids: [@world.task.id], enabled_module_names: %w[issue_tracking], inherit_members: true)
+    gone = child(one, project: old)
+    note(gone, at: @now - 2.hours)
+    old.reload.archive
+    note(shown, at: @now - 3.hours, private: true)
+
+    row = item(initiatives, one)
+
+    assert_equal 1, base['updates']
+    assert_equal 1, row['updates']
+    assert_equal base['last_activity'], row['last_activity']
+  end
+
+  def with_children(count)
+    count.times do |i|
+      one = initiative(subject: "Initiative #{i}", target: @today - i, health: 'Healthy', impact: 'High', owner: @world.pm)
+      3.times { |n| note(child(one, project: n.zero? ? @world.web : @world.api), at: @now - n.hours) }
+    end
+  end
+
+  # The queries one request to the endpoint runs, and its payload.
   def measure
-    scope = Pulse::Scope.new(user: @world.lead)
     queries = []
     callback = ->(*, payload) { queries << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached] }
     body = nil
-    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { body = Pulse::Initiatives.new(scope).to_h }
-    [queries, JSON.parse(body.to_json)]
+    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { body = initiatives }
+    [queries, body]
   end
 
   # A fixed number of grouped queries however many initiatives there are, never one per initiative.
   def test_initiatives_run_a_fixed_number_of_queries
+    login
     with_children(2)
-    measure # the first run fills caches (the viewer's preferences and the like)
+    measure # the first request fills caches (the viewer's preferences and the like)
     few, = measure
     with_children(10)
     many, body = measure
@@ -413,6 +478,6 @@ class InitiativesApiTest < Redmine::IntegrationTest
     assert_equal 12, items(body).size
     assert_equal few.size, many.size, many.join("\n")
     assert_operator many.grep(/FROM "issues"/).size, :<=, 2, many.join("\n")
-    assert_operator many.size, :<=, 26, many.join("\n")
+    assert_operator many.size, :<=, 65, many.join("\n")
   end
 end
