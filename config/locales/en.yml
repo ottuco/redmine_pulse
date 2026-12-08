@@ -1,5 +1,6 @@
 en:
   label_pulse: Pulse
+  label_pulse_all_projects: All projects you can open
   pulse:
     settings:
       help: "Pulse is configured with one JSON document. Ids are Redmine ids (projects, statuses, trackers, groups, priorities, custom fields)."

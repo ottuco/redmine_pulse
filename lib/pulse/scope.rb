@@ -60,11 +60,17 @@ module Pulse
       User.current = previous
     end
 
+    # False for a viewer who cannot open the project (the default root, when they only belong to a sub-project):
+    # its issue list answers 403, and its name stays private.
+    def project_visible?
+      project.visible?(user)
+    end
+
     # Every Meta field except computed_at and refresh_after (the API adds those).
     def meta
       {
         days: days, today: today.iso8601,
-        project: project_summary(project),
+        project: project_visible? ? project_summary(project) : hidden_project_summary,
         projects: nested_projects,
         viewer: { id: user.id, name: user.name, admin: user.admin? },
         warnings: user.admin? ? @settings.warnings : []
@@ -91,6 +97,10 @@ module Pulse
     def start_of(date)
       zone = user.time_zone
       (zone ? zone.local(date.year, date.month, date.day) : Time.local(date.year, date.month, date.day)).utc
+    end
+
+    def hidden_project_summary
+      { id: project.id, name: I18n.t('label_pulse_all_projects'), identifier: '' }
     end
 
     def project_summary(record)

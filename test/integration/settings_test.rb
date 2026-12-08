@@ -18,7 +18,7 @@ class SettingsTest < Redmine::IntegrationTest
     @world.configure!
     get '/pulse/api/overview'
     assert_response :success
-    assert_equal @world.eng.identifier, JSON.parse(response.body)['meta']['project']['identifier']
+    assert_equal @world.eng.id, JSON.parse(response.body)['meta']['project']['id']
   end
 
   def test_each_required_key_is_needed

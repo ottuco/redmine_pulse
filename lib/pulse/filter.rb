@@ -15,8 +15,11 @@ module Pulse
       @filters = filters
     end
 
-    # The issue list of the scope's project, opened with these filters.
+    # The issue list of the scope's project, opened with these filters; nil when the viewer cannot open
+    # that project (the link would be a 403).
     def url
+      return unless @scope.project_visible?
+
       "#{Redmine::Utils.relative_url_root}/projects/#{@scope.project.identifier}/issues?#{query_string}"
     end
 

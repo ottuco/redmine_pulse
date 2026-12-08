@@ -163,6 +163,31 @@ class ScopeTest < Redmine::IntegrationTest
     assert_raises(ArgumentError) { filter.count_by('project') }
   end
 
+  def test_viewer_of_a_sub_project_only_gets_counts_but_no_links_or_root_name
+    user = @world.outsider
+    Member.create!(project: @world.api.reload, principal: user, roles: [@world.member_role])
+    @world.ticket(project: @world.api, status: @world.in_progress)
+    @world.ticket(project: @world.api, status: @world.blocked)
+    @world.ticket(project: @world.web, status: @world.in_progress)
+    log_user(user.login, PulseWorld::PASSWORD)
+
+    meta = overview['meta']
+    assert_equal({ 'id' => @world.eng.id, 'name' => 'All projects you can open', 'identifier' => '' }, meta['project'])
+    assert_equal ['api'], meta['projects'].map { |p| Project.find(p['id']).identifier }
+
+    filter = Pulse::Filter.new(Pulse::Scope.new(user: user), 'status_id' => ['o'])
+    assert_equal 2, filter.count
+    assert_equal({ n: 2, url: nil, exact: true }, filter.num)
+    assert_nil Pulse::Filter.new(Pulse::Scope.new(user: user), 'status_id' => ['c']).url
+  end
+
+  def test_viewer_of_the_root_gets_links_and_its_name
+    log_user(@world.dev.login, PulseWorld::PASSWORD)
+
+    assert_equal({ 'id' => @world.eng.id, 'name' => 'Engineering', 'identifier' => 'eng' }, overview['meta']['project'])
+    assert_match %r{\A/projects/eng/issues\?}, Pulse::Filter.new(Pulse::Scope.new(user: @world.dev), 'status_id' => ['o']).num[:url]
+  end
+
   def test_viewer_who_can_open_nothing_counts_zero
     @world.ticket(status: @world.in_progress)
     filter = Pulse::Filter.new(Pulse::Scope.new(user: @world.outsider), 'status_id' => ['o'])
