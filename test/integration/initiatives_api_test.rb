@@ -14,8 +14,9 @@ class InitiativesApiTest < Redmine::IntegrationTest
     @planned = IssueStatus.create!(name: 'Initiative planned')
     @live = IssueStatus.create!(name: 'Initiative live')
     @completed = IssueStatus.create!(name: 'Initiative completed', is_closed: true)
+    @blocked = IssueStatus.create!(name: 'Initiative blocked')
     @world.configure!(
-      'initiative_groups' => [@live, @active, @review, @planned, @completed].map(&:id),
+      'initiative_groups' => [@live, @active, @review, @planned, @completed].map(&:id), # @blocked is in no listed group
       'initiative_active_status_ids' => [@active.id, @review.id]
     )
   end
@@ -205,7 +206,10 @@ class InitiativesApiTest < Redmine::IntegrationTest
     on_time = initiative(subject: 'On time', target: @today + 10, health: 'Critical')
     today = initiative(subject: 'Due today', target: @today)
     bare = initiative(subject: 'Bare')
-    done_late = initiative(subject: 'Planned late', target: @today - 5, status: @planned, health: 'Healthy')
+    planned_late = initiative(subject: 'Planned late', target: @today - 5, status: @planned, health: 'Healthy')
+    live_ahead = initiative(subject: 'Live ahead', target: @today + 20, status: @live)
+    blocked_late = initiative(subject: 'Blocked late', target: @today - 70, status: @blocked)
+    closed_late = initiative(subject: 'Completed late', target: @today - 90, status: @completed, health: 'Healthy')
     child(late_healthy)
     child(on_time)
 
@@ -218,12 +222,18 @@ class InitiativesApiTest < Redmine::IntegrationTest
     assert_nil item(body, bare)['late_days']
     assert_nil item(body, bare)['target']
     assert_nil item(body, bare)['health']
-    assert_nil item(body, done_late)['late_days'] # not an active status
+    # every open status gets the relative text; a closed one (and no target) gets none
+    assert_equal 5, item(body, planned_late)['late_days']
+    assert_equal(-20, item(body, live_ahead)['late_days'])
+    assert_equal 70, item(body, blocked_late)['late_days']
+    assert_nil item(body, closed_late)['late_days']
+    assert_equal (@today - 90).iso8601, item(body, closed_late)['target']
     assert_equal (@today - 1).iso8601, item(body, late_healthy)['target']
     assert_equal 'healthy', item(body, late_healthy)['health']
     assert_equal 'at_risk', item(body, late_risk)['health']
     assert_equal 'critical', item(body, on_time)['health']
-    assert_equal({ 'active' => 5, 'late_active' => 2, 'late_healthy' => 1, 'with_subs' => 2, 'total' => 6 }, body['facts'])
+    # the facts count the active statuses only, whatever the other statuses' late_days
+    assert_equal({ 'active' => 5, 'late_active' => 2, 'late_healthy' => 1, 'with_subs' => 2, 'total' => 9 }, body['facts'])
   end
 
   def test_late_days_follow_the_viewer_time_zone

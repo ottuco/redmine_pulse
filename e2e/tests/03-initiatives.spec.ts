@@ -46,6 +46,8 @@ test('initiatives: one table per status group in the settings order, with counts
       await expect(row(page, subject).getByTestId('initiative-updates')).toHaveText(String(updates));
     }
   }
+  // one wording for the period, never "this week"
+  await expect(page.locator('th').filter({ hasText: 'Updates' }).first()).toHaveText('Updates, last 7 days');
   // the six columns share fixed widths in every table
   const widths = await page.locator('table').evaluateAll((tables) =>
     tables.map((t) => Array.from(t.querySelectorAll('col')).map((c) => (c as HTMLElement).style.width).join(' ')));
@@ -100,9 +102,14 @@ test('initiatives: a late active initiative says how late in red, health has an 
   await expect(ahead).toHaveText('in 4 weeks');
   await expect(ahead).not.toHaveCSS('color', LATE);
   await expect(row(page, LONG_SUBJECT).getByTestId('target-ahead')).toHaveText('in 3 months');
-  // an initiative that is not active shows its date only; no target and no health say so
+  // every open status gets the relative text: Live 20 days past, Blocked 5 days ahead, Planned 120 days ahead
+  await expect(row(page, 'Unified status page').getByTestId('target-late')).toHaveText('3 weeks late');
+  await expect(row(page, 'Regional expansion').getByTestId('target-ahead')).toHaveText('in 5 days');
+  await expect(row(page, 'Partner portal').getByTestId('target-ahead')).toHaveText('in 4 months');
+  // a closed status (Completed) shows its date only, however far past
   await expect(row(page, 'Legacy API retirement').getByTestId('initiative-target')).not.toContainText(/late|in \d/);
   await expect(row(page, 'Legacy API retirement').getByTestId('initiative-target')).toContainText(/\d+ [A-Z][a-z]{2}/);
+  // no target and no health say so
   await expect(row(page, 'Self-serve onboarding').getByTestId('initiative-target')).toHaveText('No target');
   await expect(row(page, 'Self-serve onboarding').getByTestId('initiative-health')).toHaveText('Not set');
   await expect(row(page, 'Partner portal').getByTestId('initiative-health')).toHaveText('Not set');
@@ -158,6 +165,7 @@ test('initiatives: a row opens the side panel, Escape closes it and restores the
   const page = await as('teo');
   const errors = watchErrors(page);
   await openInitiatives(page, '/pulse/initiatives?days=30');
+  await expect(page.locator('th').filter({ hasText: 'Updates' }).first()).toHaveText('Updates, last 30 days');
   const id = await idOf(page, 'Mobile SDK refresh');
 
   // a click on the row (not on its link) opens the panel
@@ -181,6 +189,7 @@ test('initiatives: a row opens the side panel, Escape closes it and restores the
   await expect(details).toContainText('6 weeks late');
   await expect(details).toContainText('Healthy');
   await expect(details).toContainText('Medium');                     // business impact
+  await expect(details).toContainText('Last 30 days');
   await expect(details).toContainText('8 updates');                  // 30-day period
   await expect(dialog.getByTestId('panel-subs')).toContainText('4');
   await expect(dialog.getByTestId('panel-projects')).toContainText('Atlas API');
@@ -206,6 +215,7 @@ test('initiatives: the scrim closes the panel, the keyboard opens a row, the pan
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/pulse/initiatives/${id}$`));
   await expect(panel(page)).toBeVisible();
+  await expect(panel(page).getByTestId('panel-details')).toContainText('Last 7 days');
 
   // the panel's link opens the initiative itself, in a new tab
   const link = panel(page).getByRole('link', { name: `#${id} in Redmine` });
@@ -245,6 +255,60 @@ test('initiatives: an address with an id opens the panel on load; an unknown id 
   await expect(panel(page)).toContainText('No tickets are linked under this initiative yet');
 });
 
+test('initiatives: closing the panel replaces its history entry, so Back leaves the page instead of reopening it', async ({ as }) => {
+  const page = await as('teo');
+  await openInitiatives(page);
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await expect(page).toHaveURL(/\/pulse\/$/);
+  await tab(page, 'Initiatives').click();
+  await row(page, 'Mobile SDK refresh').getByTestId('initiative-updates').click();
+  await expect(panel(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toHaveCount(0);
+  await page.goBack();                                  // the entry before the panel: the list as it was
+  await expect(page).toHaveURL(/\/pulse\/initiatives$/);
+  await expect(panel(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/pulse\/$/);
+});
+
+test('initiatives: the focus ring of a row link is not clipped by any container', async ({ as }) => {
+  const page = await as('teo');
+  await openInitiatives(page);
+  const link = row(page, 'Mobile SDK refresh').getByRole('link', { name: 'Mobile SDK refresh' });
+  await link.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+  // the outline (2 px, 2 px away) draws outside the link: no ancestor up to <main> may cut it off
+  const clipping = await link.evaluate((el) => {
+    const found: string[] = [];
+    for (let node = el.parentElement; node && node.tagName !== 'MAIN'; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.overflowX !== 'visible' || style.overflowY !== 'visible') found.push(node.tagName);
+    }
+    return found;
+  });
+  expect(clipping).toEqual([]);
+  expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
+});
+
+test('initiatives: with no active initiative the callout shows a dash, not "0 of 0"', async ({ as }) => {
+  const page = await as('teo');
+  // the page's own data with the active count taken away (no seeded viewer sees a company without active initiatives)
+  await page.route('**/pulse/api/initiatives**', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.facts = { ...body.facts, active: 0, late_active: 0, late_healthy: 0 };
+    await route.fulfill({ response, json: body });
+  });
+  await openInitiatives(page);
+  const callout = page.getByTestId('callout');
+  await expect(callout).toContainText('No initiative is active right now.');
+  await expect(callout).not.toContainText('0 of 0');
+  await expect(callout.locator('.num').first()).toHaveText('–');
+});
+
 test('initiatives: a viewer who can open nothing gets the message, no tables, no panel, and no initiatives gauge on Overview', async ({ as }) => {
   const zed = await as('zed');
   const errors = watchErrors(zed);
@@ -265,14 +329,35 @@ test('initiatives: a viewer who can open nothing gets the message, no tables, no
   expect(errors).toEqual([]);
 });
 
-test('initiatives: at 375 px the tables scroll sideways inside the page, not the page itself', async ({ as }) => {
+test('initiatives: at 375 px the secondary columns are dropped; Target and Health stay on screen, nothing scrolls sideways', async ({ as }) => {
   const page = await as('teo');
   await page.setViewportSize({ width: 375, height: 800 });
   await openInitiatives(page);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+
+  const first = group(page, 'Active');
+  for (const hidden of ['Stage', 'Sub-tickets', 'Updates, last 7 days']) {
+    await expect(first.getByRole('columnheader', { name: hidden })).toBeHidden();
+  }
+  await expect(first.getByTestId('initiative-stage').first()).toBeHidden();
+  await expect(first.getByTestId('initiative-subs').first()).toBeHidden();
+  await expect(first.getByTestId('initiative-updates').first()).toBeHidden();
+  for (const shown of ['Initiative', 'Target', 'Health']) {
+    const head = first.getByRole('columnheader', { name: shown });
+    await expect(head).toBeVisible();
+    const box = (await head.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  }
+  // the late text and the health label of a row fit inside their cells
+  const late = row(page, 'Mobile SDK refresh').getByTestId('target-late');
+  await expect(late).toBeVisible();
+  const health = row(page, 'Mobile SDK refresh').getByTestId('initiative-health');
+  const box = (await health.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(375);
   // the panel fits the screen
   await row(page, 'Mobile SDK refresh').getByRole('link', { name: 'Mobile SDK refresh' }).click();
-  const box = (await panel(page).boundingBox())!;
-  expect(Math.round(box.width)).toBeLessThanOrEqual(375);
+  const panelBox = (await panel(page).boundingBox())!;
+  expect(Math.round(panelBox.width)).toBeLessThanOrEqual(375);
 });

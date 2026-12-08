@@ -24,7 +24,12 @@ const emit = defineEmits<{ open: [id: number] }>()
 
 // Sub-tickets, left to right: finished ones first.
 const ORDER: Part[] = ['closed', 'done', 'working', 'waiting', 'new']
-const WIDTHS = ['30%', '17%', '12%', '10%', '21%', '10%']
+// Below 640 px only Initiative, Target and Health stay (the others are secondary), and the columns widen to fill the width.
+const COLS = [
+  { width: '30%', narrow: 'max-sm:w-[44%]!' }, { width: '17%', narrow: 'max-sm:hidden' }, { width: '12%', narrow: 'max-sm:w-[30%]!' },
+  { width: '10%', narrow: 'max-sm:w-[26%]!' }, { width: '21%', narrow: 'max-sm:hidden' }, { width: '10%', narrow: 'max-sm:hidden' },
+]
+const HIDE = 'max-sm:hidden'
 const heads = computed(() => [
   copy.initiatives.cols.initiative, copy.initiatives.cols.stage, copy.initiatives.cols.target,
   copy.initiatives.cols.health, copy.initiatives.cols.subs, copy.initiatives.cols.updates(props.days),
@@ -40,12 +45,11 @@ function onRowClick(id: number, event: MouseEvent) {
 </script>
 
 <template>
-  <!-- a narrow screen scrolls the table, not the page -->
-  <div class="overflow-x-auto">
-    <table class="mt-2.5 w-full min-w-[880px] table-fixed border-collapse">
+  <div>
+    <table class="mt-2.5 w-full table-fixed border-collapse">
       <caption class="sr-only">{{ copy.initiatives.caption(status) }}</caption>
       <colgroup>
-        <col v-for="width in WIDTHS" :key="width" :style="{ width }" />
+        <col v-for="(col, i) in COLS" :key="i" :style="{ width: col.width }" :class="col.narrow" />
       </colgroup>
       <thead>
         <tr>
@@ -53,8 +57,8 @@ function onRowClick(id: number, event: MouseEvent) {
             v-for="(head, i) in heads"
             :key="i"
             scope="col"
-            class="border-b border-line-2 pr-3 pb-2 align-bottom text-[12.5px] font-medium text-ink-2"
-            :class="i === 5 ? 'text-right' : 'text-left'"
+            class="border-b border-line-2 pr-3 pb-2 align-bottom text-[12.5px] font-medium text-balance text-ink-2"
+            :class="[i === 5 ? 'text-right' : 'text-left', COLS[i].narrow === HIDE ? HIDE : '']"
           >{{ head }}</th>
         </tr>
       </thead>
@@ -66,7 +70,7 @@ function onRowClick(id: number, event: MouseEvent) {
           class="cursor-pointer hover:bg-[#fafafb] focus-within:bg-[#fafafb]"
           @click="onRowClick(item.id, $event)"
         >
-          <td class="overflow-hidden border-b border-line py-3 pr-3 align-middle">
+          <td class="border-b border-line py-3 pr-3 align-middle">
             <RouterLink
               :to="to(item.id)"
               :title="item.subject"
@@ -76,14 +80,14 @@ function onRowClick(id: number, event: MouseEvent) {
             >{{ item.subject }}</RouterLink>
             <small class="block min-h-[1.45em] truncate text-[12.5px] text-ink-2">{{ byline(item) }}</small>
           </td>
-          <td class="overflow-hidden border-b border-line py-3 pr-3 align-middle whitespace-nowrap" data-testid="initiative-stage">
+          <td class="border-b border-line py-3 pr-3 align-middle whitespace-nowrap max-sm:hidden" data-testid="initiative-stage">
             <span v-if="item.stage" class="block truncate">{{ item.stage }}</span>
             <span v-else class="block text-[12.5px] text-ink-3">{{ copy.initiatives.notSet }}</span>
             <small v-if="item.next_stage" class="block truncate text-[12.5px] text-ink-3">{{ copy.initiatives.next(item.next_stage) }}</small>
           </td>
-          <td class="overflow-hidden border-b border-line py-3 pr-3 align-middle"><TargetCell :target="item.target" :late-days="item.late_days" /></td>
-          <td class="overflow-hidden border-b border-line py-3 pr-3 align-middle"><HealthBadge :health="item.health" /></td>
-          <td class="overflow-hidden border-b border-line py-3 pr-3 align-middle" data-testid="initiative-subs">
+          <td class="border-b border-line py-3 pr-3 align-middle"><TargetCell :target="item.target" :late-days="item.late_days" /></td>
+          <td class="border-b border-line py-3 pr-3 align-middle"><HealthBadge :health="item.health" /></td>
+          <td class="border-b border-line py-3 pr-3 align-middle max-sm:hidden" data-testid="initiative-subs">
             <template v-if="item.subs.total > 0">
               <StackBar
                 variant="thin"
@@ -98,7 +102,7 @@ function onRowClick(id: number, event: MouseEvent) {
             <span v-else class="text-[12.5px] text-ink-3">{{ copy.initiatives.noSubs }}</span>
           </td>
           <td
-            class="border-b border-line py-3 pr-3 text-right align-middle"
+            class="border-b border-line py-3 pr-3 text-right align-middle max-sm:hidden"
             :class="item.updates ? '' : 'text-ink-3'"
             data-testid="initiative-updates"
           >{{ fmt(item.updates) }}</td>

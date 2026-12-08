@@ -91,7 +91,7 @@ module Pulse
         owner: user_owner? ? people[fields['owner']] : fields['owner'].presence,
         impact: fields['impact'].presence, stage: fields['stage'].presence, next_stage: fields['next_stage'].presence,
         health: health(fields['health']), target: target&.iso8601,
-        late_days: (target && active?(status_id) ? (@scope.today - target).to_i : nil),
+        late_days: (target && !statuses.dig(status_id, 1) ? (@scope.today - target).to_i : nil),
         subs: { total: subs[:total], counts: subs[:counts] }, updates: updates, last_activity: last&.utc&.iso8601,
         projects: subs[:projects]
       }
@@ -108,7 +108,7 @@ module Pulse
     end
 
     def facts(list)
-      late = list.select { |i| i[:late_days]&.positive? }
+      late = list.select { |i| active?(i[:status][:id]) && i[:late_days]&.positive? }
       { active: list.count { |i| active?(i[:status][:id]) }, late_active: late.size,
         late_healthy: late.count { |i| i[:health] == 'healthy' }, with_subs: list.count { |i| i[:subs][:total].positive? },
         total: list.size }

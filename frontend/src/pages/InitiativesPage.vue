@@ -60,7 +60,8 @@ watch(
 )
 
 const open = (id: number) => void router.push(toInitiative(id))
-const close = () => void router.push(listRoute())
+// replace, not push: Back from the list should leave the page, not reopen the panel just closed
+const close = () => void router.replace(listRoute())
 
 // Closing puts the focus back on the row that opened the panel.
 async function restoreFocus(event: Event) {
@@ -100,8 +101,9 @@ async function restoreFocus(event: Event) {
         class="mt-[26px] grid gap-x-10 gap-y-5 rounded-[18px] bg-wash px-5 py-6 sm:px-7 min-[1000px]:grid-cols-2"
       >
         <div class="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-5">
-          <span class="num text-[44px] leading-none whitespace-nowrap">{{ fmt(facts.late_active) }} of {{ fmt(facts.active) }}</span>
-          <p class="m-0 max-w-[44ch] text-ink-2">
+          <span class="num text-[44px] leading-none whitespace-nowrap">{{ facts.active > 0 ? `${fmt(facts.late_active)} of ${fmt(facts.active)}` : '–' }}</span>
+          <p v-if="facts.active === 0" class="m-0 max-w-[44ch] text-ink-2">{{ c.callout.noActive }}</p>
+          <p v-else class="m-0 max-w-[44ch] text-ink-2">
             <strong class="font-semibold text-ink">{{ c.callout.late(facts.active) }}</strong><template v-if="facts.late_active > 0">{{ c.callout.lateHealthy(facts.late_active, facts.late_healthy) }}</template><template v-else>.</template>
           </p>
         </div>
@@ -113,7 +115,7 @@ async function restoreFocus(event: Event) {
         </div>
       </div>
 
-      <BucketLegend v-if="groups.length" :order="LEGEND" class="mt-7" />
+      <BucketLegend v-if="groups.length" :order="LEGEND" class="mt-7 max-sm:hidden" />
       <section
         v-for="group in groups"
         :key="group.status.id"

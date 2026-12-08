@@ -54,16 +54,16 @@ export const UNMAPPED = 1; // people in no role group who hold an open ticket (S
 export const LONG_SUBJECT = 'Unify the reporting, reconciliation and settlement exports into one shared export pipeline'; // 90 characters
 
 // Initiatives by status group in display order, each group by updates in the period (most first):
-// [subject, status, health, days late (negative: still ahead) or null, sub-tickets, updates in 7 days, updates in 30 days]
+// [subject, status, health, days late (negative: still ahead; null: no target or a closed status, Completed), sub-tickets, updates in 7 days, updates in 30 days]
 export const INITIATIVES: Record<string, [string, string | null, number | null, number, number, number][]> = {
   Active: [
     ['Payments platform migration', 'healthy', -30, 6, 8, 10], ['Mobile SDK refresh', 'healthy', 45, 4, 7, 8],
     ['Checkout redesign', 'at_risk', 100, 3, 6, 7], [LONG_SUBJECT, 'at_risk', -75, 3, 4, 4],
   ],
-  Live: [['Unified status page', 'healthy', null, 8, 14, 14]],
+  Live: [['Unified status page', 'healthy', 20, 8, 14, 14]],
   'In Review': [['Fraud rules engine', 'healthy', -10, 5, 9, 9]],
-  Planned: [['Partner portal', null, null, 2, 2, 2], ['Self-serve onboarding', null, null, 0, 0, 0]], // no target, no health; the second has no sub-tickets
-  Blocked: [['Regional expansion', 'critical', null, 2, 5, 5]],
+  Planned: [['Partner portal', null, -120, 2, 2, 2], ['Self-serve onboarding', null, null, 0, 0, 0]], // Partner portal has a target (ahead) and no health; Self-serve onboarding has no target, no health and no sub-tickets
+  Blocked: [['Regional expansion', 'critical', -5, 2, 5, 5]],
   Completed: [['Legacy API retirement', 'healthy', null, 5, 7, 7]],
 };
 // 5 are active (Active and In Review), 2 of them are past their target date, and 1 of those is still marked Healthy
