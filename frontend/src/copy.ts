@@ -118,6 +118,33 @@ export const copy = {
       closed: (n: number, days: number) => `${n} closed in the last ${days} days`,
     },
   },
+  team: {
+    filter: 'Filter by role',
+    everyone: 'Everyone',
+    lede: (shown: number, role: string | null) =>
+      `${role ? `${role}: ` : ''}${shown} ${shown === 1 ? 'person has' : 'people have'} several open tickets, sorted by what they are working on now.`,
+    empty: (role: string | null) => `${role ? `No one in ${role}` : 'No one'} has several open tickets right now.`,
+    totals: {
+      working: 'Being worked on',
+      waiting: 'Waiting on someone',
+      finished: (days: number) => `Finished, last ${days} days`,
+      stale: 'Untouched 30+ days',
+    },
+    cols: {
+      person: 'Person',
+      open: 'Open tickets',
+      working: 'Being worked on',
+      waiting: 'Waiting',
+      finished: (days: number) => `Finished, last ${days} days`,
+      stale: 'Untouched 30+ days',
+    },
+    caption: 'People with open tickets',
+    you: 'You',
+    unmapped: (n: number) => ({
+      strong: `${n.toLocaleString('en-US')} ${n === 1 ? 'person with open tickets is' : 'people with open tickets are'} in no role group in Redmine`,
+      rest: ', so they show under Other. Putting each person in one group fixes the split.',
+    }),
+  },
   health: { healthy: 'Healthy', at_risk: 'At risk', critical: 'Critical', none: 'Not set' },
   initiatives: {
     cantOpen: "You can't open the Initiatives project in Redmine.",
