@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'digest/sha1'
+
 module Pulse
   # The plugin's settings: one JSON string in Setting.plugin_pulse['config'] (see the settings page),
   # parsed and checked on read. Nothing here raises: a problem that stops Pulse working (not JSON, no root
@@ -26,6 +28,9 @@ module Pulse
 
     BUCKETS = %w[working waiting done new hold].freeze
 
+    # SHA1 of the settings text as stored: changes whenever the settings do (a cache keyed on it goes stale).
+    attr_reader :digest
+
     attr_reader :errors, :warnings,
                 :root_project_id, :initiatives_project_id, :buckets, :pipeline, :released_status_id,
                 :finished_status_ids, :security_tracker_id, :urgent_priority_ids, :roles, :initiative_fields,
@@ -39,6 +44,7 @@ module Pulse
     def initialize(raw)
       @errors = []
       @warnings = []
+      @digest = Digest::SHA1.hexdigest(raw.to_s)
       data = DEFAULTS.merge(parse(raw))
       unreadable = @errors.any?
       read_projects(data)

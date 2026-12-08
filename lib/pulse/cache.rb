@@ -5,10 +5,13 @@ require 'digest/sha1'
 module Pulse
   # A page's payload per viewer, kept in Rails.cache for `cache_minutes`, and the forced recount that skips it.
   #
-  # The entry is the payload Hash (plain values, never a Scope) and the time it was computed. The key holds
-  # everything the payload depends on besides the data: the viewer, the page, the normalised params, the
-  # settings text, the viewer's day and time zone (a payload worked out before midnight is not served after
-  # it) and the language (the payload carries translated labels). `refresh` is not part of it.
+  # The entry is the payload Hash (plain values, never a Scope), the time it was computed and what it was
+  # computed under: the viewer's day, the settings digest and the plugin version. An entry that differs in any
+  # of them, or is older than cache_minutes, is stale and is overwritten under the same key. The key holds only
+  # what picks a payload: the viewer, the page, the normalised params, the viewer's time zone and the language
+  # (the payload carries translated labels). `refresh` is not part of it. Nothing varying (a date, a digest)
+  # goes in the key: Rails' FileStore deletes an expired file only when its key is read again, so a key that
+  # changes every day would leave a file nobody reads, per viewer, page and filter, every day.
   #
   # A forced recount is allowed once an entry is REFRESH_AFTER seconds old, so a viewer (or a script) that
   # asks for a recount on every request still costs one computation a minute per page, params and viewer.
@@ -33,7 +36,7 @@ module Pulse
     def fetch(force:)
       now = Time.now.utc
       entry = Rails.cache.read(key)
-      entry = nil if entry && (stale?(entry, now) || (force && refreshable?(entry, now)))
+      entry = nil if entry && (stale?(entry, now) || changed?(entry) || (force && refreshable?(entry, now)))
       entry ||= compute(now) { yield }
       with_times(entry, now)
     end
@@ -42,7 +45,7 @@ module Pulse
 
     def compute(now)
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      entry = { computed_at: now.to_f, payload: yield }
+      entry = { computed_at: now.to_f, payload: yield }.merge(made_under)
       Rails.cache.write(key, entry, expires_in: ttl)
       ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
       Rails.logger.info "pulse: #{@page} computed in #{ms} ms for user #{@user.id}"
@@ -53,6 +56,15 @@ module Pulse
     def stale?(entry, now)
       age = now.to_f - entry[:computed_at]
       age.negative? || age >= ttl
+    end
+
+    # What the payload depends on besides the key and the age.
+    def made_under
+      { today: @user.today.iso8601, settings: @settings.digest, version: Redmine::Plugin.find(:pulse).version }
+    end
+
+    def changed?(entry)
+      made_under.any? { |name, value| entry[name] != value }
     end
 
     def refreshable?(entry, now)
@@ -76,16 +88,7 @@ module Pulse
     end
 
     def digest_parts
-      [
-        @params.sort.map { |name, value| "#{name}=#{value}" }.join('&'),
-        Digest::SHA1.hexdigest(raw_settings),
-        @user.today.iso8601, @user.time_zone&.name.to_s, I18n.locale.to_s
-      ]
-    end
-
-    def raw_settings
-      raw = Setting.plugin_pulse['config']
-      raw.is_a?(String) ? raw : raw.to_json
+      [@params.sort.map { |name, value| "#{name}=#{value}" }.join('&'), @user.time_zone&.name.to_s, I18n.locale.to_s]
     end
   end
 end

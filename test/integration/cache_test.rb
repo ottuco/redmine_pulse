@@ -37,6 +37,12 @@ class CacheTest < Redmine::IntegrationTest
     body['gauges']['open']
   end
 
+  # The keys the store holds (a MemoryStore keeps them in @data): a key that changes with the day or the
+  # settings would leave an entry nobody reads again, which a FileStore never deletes.
+  def stored_keys
+    Rails.cache.instance_variable_get(:@data).keys
+  end
+
   def computed_lines
     @log.string.lines.grep(/pulse: \w+ computed in/)
   end
@@ -171,6 +177,7 @@ class CacheTest < Redmine::IntegrationTest
 
     assert_equal ['Started', 'Released'], after['pipeline'].map { |s| s['label'] }
     assert_equal 2, computed_lines.size
+    assert_equal 1, stored_keys.size, 'the new entry replaces the old one under the same key'
   end
 
   def test_a_new_day_for_the_viewer_is_a_new_entry
@@ -184,6 +191,36 @@ class CacheTest < Redmine::IntegrationTest
     assert_equal '2026-12-08', before['meta']['today']
     assert_equal '2026-12-09', after['meta']['today']
     assert_equal 2, computed_lines.size
+    assert_equal 1, stored_keys.size, 'the new day replaces the old entry under the same key'
+  end
+
+  def test_an_entry_made_by_another_plugin_version_is_recomputed
+    @world.ticket
+    login
+    first = api(:overview)
+    key = stored_keys.sole
+    Rails.cache.write(key, Rails.cache.read(key).merge(version: '0.0.0-old'))
+    @world.ticket
+    second = api(:overview)
+
+    assert_equal 1, open_tickets(first)
+    assert_equal 2, open_tickets(second)
+    assert_equal 2, computed_lines.size
+    assert_equal [key], stored_keys
+    assert_equal 2, open_tickets(api(:overview)), 'the recomputed entry is served again'
+    assert_equal 2, computed_lines.size
+  end
+
+  def test_one_entry_per_viewer_page_and_params_however_many_days_pass
+    login
+    3.times do
+      api(:overview)
+      api(:team)
+      api(:overview, days: 30)
+      travel_to Time.current + 1.day
+    end
+
+    assert_equal 3, stored_keys.size
   end
 
   def test_the_time_zone_of_the_viewer_is_part_of_the_entry
