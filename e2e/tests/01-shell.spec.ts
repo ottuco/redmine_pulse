@@ -255,3 +255,22 @@ test('shell: a deep link to an initiative opens the Initiatives page', async ({ 
   await expect(tab(page, 'Initiatives')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Initiatives');
 });
+
+test('shell: the tab strip never scrolls up and down, on a laptop or a phone', async ({ as }) => {
+  const page = await as('teo');
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openPulse(page);
+    // the strip scrolls sideways on a phone; a pixel of the active tab's underline below it must not make it
+    // scroll vertically too (a visible scrollbar where scroll bars are always shown)
+    const strip = page.getByRole('tablist').locator('..');
+    const [scroll, client, underline, bottom] = await strip.evaluate((el) => {
+      const active = el.querySelector('[aria-selected="true"]') as HTMLElement;
+      const after = getComputedStyle(active, '::after');
+      const box = active.getBoundingClientRect();
+      return [el.scrollHeight, el.clientHeight, box.bottom - parseFloat(after.bottom), el.getBoundingClientRect().bottom];
+    });
+    expect(scroll, `scroll height at ${width} px`).toBeLessThanOrEqual(client);
+    expect(underline, `the underline stays inside the strip at ${width} px`).toBeLessThanOrEqual(bottom);
+  }
+});

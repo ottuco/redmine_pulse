@@ -77,7 +77,7 @@ const pill = 'h-auto min-w-0 rounded-full border-line-2 bg-white py-1.5 pr-2.5 p
       </div>
 
       <!-- the tabs are links (shareable, new tab works) that the Tabs root in AppShell marks as the selected page -->
-      <div class="order-3 h-[44px] w-full overflow-x-auto md:order-none md:h-full md:w-auto">
+      <div class="order-3 h-[44px] w-full overflow-x-auto overflow-y-hidden md:order-none md:h-full md:w-auto">
         <TabsList variant="line" :aria-label="copy.navLabel" class="h-full w-fit gap-1 p-0">
           <TabsTrigger v-for="tab in tabs" :key="tab" :value="tab" as-child>
             <RouterLink :to="{ path: paths[tab], query: filters.query() }">{{ copy.tabs[tab] }}</RouterLink>

@@ -17,7 +17,7 @@ const forwardedProps = useForwardProps(delegatedProps)
     data-slot="tabs-trigger"
     :class="cn(
       'relative inline-flex h-full items-center justify-center rounded-md px-3 font-medium whitespace-nowrap text-ink-2 transition-colors hover:text-ink data-active:text-ink disabled:pointer-events-none disabled:opacity-50',
-      'after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-ink after:opacity-0 data-active:after:opacity-100',
+      'after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-ink after:opacity-0 data-active:after:opacity-100',
       props.class,
     )"
     v-bind="forwardedProps"
