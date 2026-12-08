@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { copy } from '@/copy'
 
-// The Pulse mark: a ring with one red dot (the only place the brand red appears). Links back to Redmine.
+// The Glance mark: a ring with one red dot (the only place the brand red appears). Links back to Redmine.
 defineProps<{ home: string }>()
 </script>
 

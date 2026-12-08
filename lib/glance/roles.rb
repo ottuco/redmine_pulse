@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Pulse
+module Glance
   # Who is what: a person's role comes from the groups mapped in the settings, first match wins
   # (the order of the settings' `roles` array); anyone else is 'other'. Redmine's own roles are not used.
   class Roles
@@ -17,7 +17,7 @@ module Pulse
 
     # The role's name: the settings' label; 'other' comes from the locale.
     def label(key)
-      return I18n.t('pulse.roles.other') if key == OTHER
+      return I18n.t('glance.roles.other') if key == OTHER
 
       @settings.roles.find { |role| role[:key] == key }&.fetch(:label) || key
     end

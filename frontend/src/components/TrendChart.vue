@@ -108,7 +108,7 @@ const tickY = (v: number | Date) => (typeof v === 'number' ? fmt(v) : '')
         <VisAxis type="y" :tick-values="yTicks" :tick-format="tickY" :grid-line="true" :tick-line="false" :domain-line="false" />
         <VisAxis type="x" :tick-values="xTicks" :tick-format="tickX" :grid-line="false" :tick-line="false" :domain-line="true" />
         <VisCrosshair :data="points" :x="x" :y="[closed, opened]" :color="['var(--working)', 'var(--ink-3)']" :template="tooltip" :circle-radius="4" />
-        <VisTooltip class-name="pulse-tip" />
+        <VisTooltip class-name="glance-tip" />
       </VisXYContainer>
     </div>
     <table class="sr-only">

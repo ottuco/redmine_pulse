@@ -6,7 +6,7 @@ require_relative '../test_helper'
 class CacheTest < Redmine::IntegrationTest
   def setup
     super
-    @world = PulseWorld.build
+    @world = GlanceWorld.build
     @world.configure!
     # the test environment has no cache store; give the app a real one, as production has
     @original_cache = Rails.cache
@@ -23,12 +23,12 @@ class CacheTest < Redmine::IntegrationTest
   end
 
   def login(user = @world.dev)
-    log_user(user.login, PulseWorld::PASSWORD)
+    log_user(user.login, GlanceWorld::PASSWORD)
     user
   end
 
   def api(page, params = {})
-    get "/pulse/api/#{page}", params: params
+    get "/glance/api/#{page}", params: params
     assert_response :success
     JSON.parse(response.body)
   end
@@ -44,7 +44,7 @@ class CacheTest < Redmine::IntegrationTest
   end
 
   def computed_lines
-    @log.string.lines.grep(/pulse: \w+ computed in/)
+    @log.string.lines.grep(/glance: \w+ computed in/)
   end
 
   def test_second_request_is_served_from_cache
@@ -239,12 +239,12 @@ class CacheTest < Redmine::IntegrationTest
     api(:overview)
 
     assert_equal 1, computed_lines.size
-    assert_match(/\Apulse: overview computed in \d+ ms for user #{@world.dev.id}$/, computed_lines.first.sub(/\A.*?(pulse:)/m, '\1'))
+    assert_match(/\Aglance: overview computed in \d+ ms for user #{@world.dev.id}$/, computed_lines.first.sub(/\A.*?(glance:)/m, '\1'))
   end
 
   def test_a_failed_request_is_not_cached
     login
-    get '/pulse/api/overview', params: { project: 'nowhere' }
+    get '/glance/api/overview', params: { project: 'nowhere' }
 
     assert_response :not_found
     assert_empty computed_lines

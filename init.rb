@@ -1,16 +1,16 @@
 # frozen_string_literal: true
 
-Redmine::Plugin.register :pulse do
-  name 'Pulse'
+Redmine::Plugin.register :glance do
+  name 'Glance'
   author 'Ottu'
-  url 'https://github.com/ottuco/redmine_pulse'
+  url 'https://github.com/ottuco/redmine_glance'
   author_url 'https://ottu.com'
   description 'A full-page view of live, per-viewer ticket counts for a team: overview, initiatives and team.'
   version '0.1.0'
   requires_redmine version_or_higher: '6.1.0'
-  # One JSON string, edited in a textarea on the settings page (see Pulse::Settings).
-  settings default: { 'config' => JSON.pretty_generate(Pulse::Settings::DEFAULTS) }, partial: 'settings/pulse'
+  # One JSON string, edited in a textarea on the settings page (see Glance::Settings).
+  settings default: { 'config' => JSON.pretty_generate(Glance::Settings::DEFAULTS) }, partial: 'settings/glance'
 
-  menu :top_menu, :pulse, { controller: 'pulse', action: 'show' },
-       caption: :label_pulse, if: proc { User.current.logged? }
+  menu :top_menu, :glance, { controller: 'glance', action: 'show' },
+       caption: :label_glance, if: proc { User.current.logged? }
 end

@@ -2,9 +2,9 @@
 
 require 'digest/sha1'
 
-module Pulse
-  # The plugin's settings: one JSON string in Setting.plugin_pulse['config'] (see the settings page),
-  # parsed and checked on read. Nothing here raises: a problem that stops Pulse working (not JSON, no root
+module Glance
+  # The plugin's settings: one JSON string in Setting.plugin_glance['config'] (see the settings page),
+  # parsed and checked on read. Nothing here raises: a problem that stops Glance working (not JSON, no root
   # project, no buckets) is an error and makes #ready? false; an id that no longer exists (a deleted status,
   # group, field) is dropped and listed under #warnings.
   class Settings
@@ -42,7 +42,7 @@ module Pulse
                 :initiative_groups, :initiative_active_status_ids, :health_values, :cache_minutes, :team_min_open
 
     def self.current
-      new(Setting.plugin_pulse['config'])
+      new(Setting.plugin_glance['config'])
     end
 
     # The raw text as stored (a String, or an already parsed Hash).
@@ -197,7 +197,7 @@ module Pulse
     end
 
     def t(key, **options)
-      I18n.t("pulse.settings.#{key}", **options)
+      I18n.t("glance.settings.#{key}", **options)
     end
   end
 end

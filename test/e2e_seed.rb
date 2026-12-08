@@ -10,7 +10,7 @@ unless Rails.env.development? && ActiveRecord::Base.connection.adapter_name.matc
   abort 'e2e_seed.rb refused: it only runs in development on SQLite with E2E_SEED=1 (bin/test SEED=e2e)'
 end
 
-module PulseE2eSeed
+module GlanceE2eSeed
   PASSWORD = 'demo-pass-123' # test credential, fictional, demo DB only
   BULK_NEW = 1234            # tickets in the New stage (the rest of them are listed one by one below)
   LONG_SUBJECT = 'Unify the reporting, reconciliation and settlement exports into one shared export pipeline'
@@ -316,7 +316,7 @@ module PulseE2eSeed
     Issue.where(root_id: nil).update_all('root_id = id, lft = 1, rgt = 2')
   end
 
-  # --- Pulse settings ---
+  # --- Glance settings ---
 
   def configure
     s = @st
@@ -352,9 +352,9 @@ module PulseE2eSeed
       'health_values' => { 'healthy' => 'Healthy', 'at_risk' => 'At Risk', 'critical' => 'Critical' },
       'cache_minutes' => 5, 'team_min_open' => 3
     }
-    Setting.plugin_pulse = { 'config' => JSON.pretty_generate(config) }
+    Setting.plugin_glance = { 'config' => JSON.pretty_generate(config) }
     Setting.clear_cache
   end
 end
 
-PulseE2eSeed.run
+GlanceE2eSeed.run

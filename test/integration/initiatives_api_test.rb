@@ -2,11 +2,11 @@
 
 require_relative '../test_helper'
 
-# /pulse/api/initiatives and the Overview's initiatives gauge, over a small known company.
+# /glance/api/initiatives and the Overview's initiatives gauge, over a small known company.
 class InitiativesApiTest < Redmine::IntegrationTest
   def setup
     super
-    @world = PulseWorld.build
+    @world = GlanceWorld.build
     @now = Time.current
     @today = Date.today
     @active = IssueStatus.create!(name: 'Initiative active')
@@ -51,18 +51,18 @@ class InitiativesApiTest < Redmine::IntegrationTest
   end
 
   def login(user = @world.lead)
-    log_user(user.login, PulseWorld::PASSWORD)
+    log_user(user.login, GlanceWorld::PASSWORD)
     user
   end
 
   def initiatives(params = {})
-    get '/pulse/api/initiatives', params: params
+    get '/glance/api/initiatives', params: params
     assert_response :success
     JSON.parse(response.body)
   end
 
   def overview
-    get '/pulse/api/overview'
+    get '/glance/api/overview'
     assert_response :success
     JSON.parse(response.body)
   end
@@ -386,21 +386,21 @@ class InitiativesApiTest < Redmine::IntegrationTest
   end
 
   def test_errors
-    get '/pulse/api/initiatives'
+    get '/glance/api/initiatives'
 
     assert_response :unauthorized
 
     login
-    Setting.plugin_pulse = { 'config' => '{}' }
+    Setting.plugin_glance = { 'config' => '{}' }
     Setting.clear_cache
-    get '/pulse/api/initiatives'
+    get '/glance/api/initiatives'
 
     assert_response :service_unavailable
   end
 
   def test_unknown_project_is_not_found
     login
-    get '/pulse/api/initiatives', params: { project: 'elsewhere' }
+    get '/glance/api/initiatives', params: { project: 'elsewhere' }
 
     assert_response :not_found
   end
@@ -414,8 +414,8 @@ class InitiativesApiTest < Redmine::IntegrationTest
 
   # A user who holds `role` in each of the given projects (and nothing else).
   def member(login, memberships)
-    user = User.create!(login: login, firstname: login.capitalize, lastname: 'Pulse', mail: "#{login}@example.test",
-                        password: PulseWorld::PASSWORD, password_confirmation: PulseWorld::PASSWORD, language: 'en')
+    user = User.create!(login: login, firstname: login.capitalize, lastname: 'Glance', mail: "#{login}@example.test",
+                        password: GlanceWorld::PASSWORD, password_confirmation: GlanceWorld::PASSWORD, language: 'en')
     memberships.each { |project, role| Member.create!(project: project, principal: user, roles: [role]) }
     user
   end
@@ -423,13 +423,13 @@ class InitiativesApiTest < Redmine::IntegrationTest
   # A field only some roles may see is judged in the Initiatives project, where the initiatives live: a role held
   # in another project does not unlock it.
   def test_a_restricted_field_follows_the_role_in_the_initiatives_project
-    role = Role.create!(name: 'Pulse insider', permissions: %i[view_issues], issues_visibility: 'all')
+    role = Role.create!(name: 'Glance insider', permissions: %i[view_issues], issues_visibility: 'all')
     elsewhere = member('elsewhere_viewer', @world.initiatives => @world.member_role, @world.api => role)
     inside = member('inside_viewer', @world.initiatives => role)
     one = initiative(target: @today + 2, impact: 'High')
     [fields[:impact], fields[:target]].each { |field| field.update!(visible: false, role_ids: [role.id]) }
 
-    log_user(elsewhere.login, PulseWorld::PASSWORD)
+    log_user(elsewhere.login, GlanceWorld::PASSWORD)
     row = item(initiatives, one)
     assert_nil row['impact']
     assert_nil row['target']
@@ -438,7 +438,7 @@ class InitiativesApiTest < Redmine::IntegrationTest
     assert_equal [0, 1, 0, 1], overview['gauges'].values_at('initiatives_on_time', 'initiatives_active', 'initiatives_late', 'initiatives_no_target')
 
     reset!
-    log_user(inside.login, PulseWorld::PASSWORD)
+    log_user(inside.login, GlanceWorld::PASSWORD)
     row = item(initiatives, one)
     assert_equal 'High', row['impact']
     assert_equal (@today + 2).iso8601, row['target']

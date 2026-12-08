@@ -11,8 +11,8 @@ declare module 'vue-router' {
 }
 
 // `/` Overview, `/initiatives` and `/initiatives/:id` (its side panel) Initiatives, `/team` Team, all under the
-// plugin's path ("<relative_url_root>/pulse").
-export function createPulseRouter(base: string) {
+// plugin's path ("<relative_url_root>/glance").
+export function createGlanceRouter(base: string) {
   const router = createRouter({
     history: createWebHistory(base),
     routes: [

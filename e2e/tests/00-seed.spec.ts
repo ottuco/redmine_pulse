@@ -6,7 +6,7 @@ import { test } from '../helpers/session';
 // helpers/seed.ts drift apart.
 
 async function data(page: Page, path: string) {
-  const response = await page.request.get(`/pulse/api/${path}`);
+  const response = await page.request.get(`/glance/api/${path}`);
   expect(response.status()).toBe(200);
   return response.json();
 }

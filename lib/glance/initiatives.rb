@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Pulse
+module Glance
   # The Initiatives page's data for one viewer, in the shape of the API's Initiatives type: the tickets of the
   # Initiatives project the viewer can open, grouped by status, each with its fields (custom fields named in the
   # settings), its sub-tickets by bucket across every project, and the updates in the period.

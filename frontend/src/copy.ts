@@ -1,8 +1,8 @@
 // Every word the app shows. Sentence case, plain words. The server's own text is in config/locales/en.yml.
 export const copy = {
-  name: 'Pulse',
+  name: 'Glance',
   back: 'Back to Redmine',
-  navLabel: 'Pulse pages',
+  navLabel: 'Glance pages',
   tabs: { overview: 'Overview', initiatives: 'Initiatives', team: 'Team' },
   filters: {
     project: 'Project',
@@ -19,8 +19,8 @@ export const copy = {
     tipWait: 'Just recounted. You can recount again in a minute.',
   },
   warnings: {
-    label: 'Pulse warnings',
-    title: 'Pulse needs attention. Only administrators see this.',
+    label: 'Glance warnings',
+    title: 'Glance needs attention. Only administrators see this.',
   },
   footer: {
     visibility: 'You see only tickets you can open in Redmine.',
@@ -29,9 +29,9 @@ export const copy = {
   state: {
     loading: 'Counting…',
     login: 'Signing you in again…',
-    notConfigured: { title: 'Pulse is not set up yet', body: 'A Redmine administrator has to finish its settings first.' },
+    notConfigured: { title: 'Glance is not set up yet', body: 'A Redmine administrator has to finish its settings first.' },
     notFound: { title: 'That project is not available', body: 'It may have been archived, or you cannot open it.', action: 'Show all projects' },
-    failed: { title: 'Pulse could not load the numbers', body: 'Check your connection and try again.', action: 'Try again' },
+    failed: { title: 'Glance could not load the numbers', body: 'Check your connection and try again.', action: 'Try again' },
   },
   pages: {
     overview: 'Overview',

@@ -1,8 +1,8 @@
 {
-  "name": "pulse-frontend",
+  "name": "glance-frontend",
   "private": true,
   "version": "0.1.0",
-  "description": "The Pulse app (Vue 3 + TypeScript); its build is committed under ../assets",
+  "description": "The Glance app (Vue 3 + TypeScript); its build is committed under ../assets",
   "type": "module",
   "engines": {
     "node": ">=22.12"

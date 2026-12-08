@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { openPulse, watchErrors } from '../helpers/pulse';
+import { openGlance, watchErrors } from '../helpers/glance';
 import { test } from '../helpers/session';
 import { PEOPLE, ROLES, UNMAPPED } from '../helpers/seed';
 
@@ -22,8 +22,8 @@ const roleSum = (key: string | null) => {
 };
 const label = (key: string) => ROLES.find(([k]) => k === key)![1];
 
-async function openTeam(page: Page, path = '/pulse/team') {
-  await openPulse(page, path);
+async function openTeam(page: Page, path = '/glance/team') {
+  await openGlance(page, path);
   await expect(page.getByTestId('people-table')).toBeVisible();
 }
 
@@ -41,7 +41,7 @@ async function listTotal(page: Page, link: Locator): Promise<number> {
 
 // The team payload as the app got it, for the sums the page must show.
 async function teamPayload(page: Page, days = 7) {
-  const response = await page.request.get(`/pulse/api/team?days=${days}`);
+  const response = await page.request.get(`/glance/api/team?days=${days}`);
   return (await response.json()) as { roles: { key: string; counts: Record<string, number>; finished: number; stale_30d: number }[] };
 }
 
@@ -94,7 +94,7 @@ test('team: choosing CSD shows only rafa and the address says ?role=csd, a reloa
   await openTeam(page);
 
   await roleItem(page, 'CSD').click();
-  await expect(page).toHaveURL(/\/pulse\/team\?role=csd$/);
+  await expect(page).toHaveURL(/\/glance\/team\?role=csd$/);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('Rafa Okoye');
   await expect(roleItem(page, 'CSD')).toHaveAttribute('aria-pressed', 'true');
@@ -107,7 +107,7 @@ test('team: choosing CSD shows only rafa and the address says ?role=csd, a reloa
 
   // the selection follows the tabs
   await page.getByRole('tab', { name: 'Overview' }).click();
-  await expect(page).toHaveURL(/\/pulse\/\?role=csd$/);
+  await expect(page).toHaveURL(/\/glance\/\?role=csd$/);
   await page.getByRole('tab', { name: 'Team' }).click();
   await expect(roleItem(page, 'CSD')).toHaveAttribute('aria-pressed', 'true');
 
@@ -115,16 +115,16 @@ test('team: choosing CSD shows only rafa and the address says ?role=csd, a reloa
   await roleItem(page, 'CSD').click();
   await expect(roleItem(page, 'CSD')).toHaveAttribute('aria-pressed', 'true');
   await roleItem(page, 'Everyone').click();
-  await expect(page).toHaveURL(/\/pulse\/team$/);
+  await expect(page).toHaveURL(/\/glance\/team$/);
   await expect(rows(page)).toHaveCount(PEOPLE.length);
 });
 
 test('team: an unknown role in the address falls back to Everyone and leaves the address', async ({ as }) => {
   const page = await as('teo');
-  await openTeam(page, '/pulse/team?days=30&role=nope');
+  await openTeam(page, '/glance/team?days=30&role=nope');
   await expect(roleItem(page, 'Everyone')).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(page)).toHaveCount(PEOPLE.length);
-  await expect(page).toHaveURL(/\/pulse\/team\?days=30$/);
+  await expect(page).toHaveURL(/\/glance\/team\?days=30$/);
 });
 
 test('team: the four totals follow the selection (exact figures from the seed)', async ({ as }) => {
@@ -156,7 +156,7 @@ test('team: the four totals follow the selection (exact figures from the seed)',
   }
 
   // 30 days: the label, the column and the figures change, never "this week"
-  await page.goto('/pulse/team?days=30&role=devs');
+  await page.goto('/glance/team?days=30&role=devs');
   await expect(totalLabel(page, 'finished')).toHaveText('Finished, last 30 days');
   await expect(totalNum(page, 'finished')).toHaveText('30');
   await expect(page.getByRole('columnheader', { name: 'Finished, last 30 days' })).toBeVisible();
@@ -191,7 +191,7 @@ test('team: Finished for teo is the seeded credit (Done while assigned to him, t
   const finished = row(page, 'Teo Marin').getByTestId('person-finished');
   await expect(finished).toHaveText('6');
   // 30 days: kai's Done-then-released ticket and teo's own add up to 9
-  await page.goto('/pulse/team?days=30');
+  await page.goto('/glance/team?days=30');
   await expect(row(page, 'Teo Marin').getByTestId('person-finished')).toHaveText('9');
   // and Mira (who released both) is credited only the ticket she released without an earlier Done move
   await expect(row(page, 'Mira Lund').getByTestId('person-finished')).toHaveText('3');
@@ -264,7 +264,7 @@ test('team: the note about people in no role group shows under Everyone and Othe
   await expect(note).toBeVisible();
 
   // nobody unmapped: no note (the payload's own data with the count set to 0)
-  await page.route('**/pulse/api/team**', async (route) => {
+  await page.route('**/glance/api/team**', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
     body.unmapped = 0;
@@ -277,7 +277,7 @@ test('team: the note about people in no role group shows under Everyone and Othe
 
 test('team: a role nobody holds tickets in says so, and a viewer who can open nothing gets an empty page', async ({ as }) => {
   const page = await as('zed');
-  await openPulse(page, '/pulse/team');
+  await openGlance(page, '/glance/team');
   await expect(rows(page)).toHaveCount(0);
   await expect(page.getByTestId('people-empty')).toBeVisible();
   await expect(totalNum(page, 'working')).toHaveText('0');
@@ -293,7 +293,7 @@ test('team: keyboard, the filter is one tab stop, arrows move and Enter chooses,
   await page.keyboard.press('ArrowRight');
   await expect(roleItem(page, 'Developers')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/pulse\/team\?role=devs$/);
+  await expect(page).toHaveURL(/\/glance\/team\?role=devs$/);
   await expect(rows(page)).toHaveCount(3);
   // no ancestor up to <main> may cut off the ring of the focused item
   const clipping = await roleItem(page, 'Developers').evaluate((el) => {

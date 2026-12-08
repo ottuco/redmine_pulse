@@ -10,7 +10,7 @@
 #   KEEP=1   leave the seeded app running afterwards and publish it on http://127.0.0.1:3002, for a human or the
 #            demo (users mira, teo, ines, rafa, noor and zed; password in
 #            test/e2e_seed.rb).
-#            Stop it with: docker rm -f redmine-pulse-e2e-keep
+#            Stop it with: docker rm -f redmine-glance-e2e-keep
 #
 # How: bin/test (SERVER=1 SEED=e2e) serves the app with the demo data on a Docker network; this
 # script waits for /login, then runs Playwright (image mcr.microsoft.com/playwright, same version as
@@ -39,16 +39,16 @@ PWV="$(sed -n 's/.*"@playwright\/test": *"\([^"]*\)".*/\1/p' "${REPO}/e2e/packag
 [ -n "${PWV}" ] || { echo "no @playwright/test version in e2e/package.json" >&2; exit 2; }
 
 if [ -n "${KEEP}" ]; then
-  NAME="redmine-pulse-e2e-keep"
+  NAME="redmine-glance-e2e-keep"
   PUBLISH="127.0.0.1:3002:3000"
   docker rm -f "${NAME}" >/dev/null 2>&1 || true
   docker network rm "${NAME}-net" >/dev/null 2>&1 || true
 else
-  NAME="redmine-pulse-e2e-${VER//./}-$$"
+  NAME="redmine-glance-e2e-${VER//./}-$$"
   PUBLISH="none"
 fi
 NET="${NAME}-net"
-LOG="$(mktemp -t redmine-pulse-e2e-app.XXXXXX)"
+LOG="$(mktemp -t redmine-glance-e2e-app.XXXXXX)"
 APP_PID=""
 
 cleanup() {
@@ -102,7 +102,7 @@ PW_ARGS=()
 set +e
 docker run --rm --ipc=host --network "${NET}" \
   -e "BASE_URL=http://${NAME}:3000" -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)" \
-  -v "${REPO}/e2e:/work" -v redmine-pulse-e2e-modules:/work/node_modules -v redmine-pulse-e2e-npm:/root/.npm \
+  -v "${REPO}/e2e:/work" -v redmine-glance-e2e-modules:/work/node_modules -v redmine-glance-e2e-npm:/root/.npm \
   -w /work "mcr.microsoft.com/playwright:v${PWV}-noble" \
   bash -c 'npm ci --no-audit --no-fund --loglevel=error && npx playwright test "$@"; s=$?; chown -R "${HOST_UID}:${HOST_GID}" playwright-report test-results 2>/dev/null; exit $s' _ \
   ${PW_ARGS[@]+"${PW_ARGS[@]}"}

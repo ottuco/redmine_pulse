@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-module Pulse
+module Glance
   # One issue-list filter, giving both its link and its count from Redmine's own IssueQuery, built from
   # the very same parameters, so a number and the list behind it cannot disagree.
   #
-  #   Pulse::Filter.new(scope, 'status_id' => ['=', [3]], 'closed_on' => ['>t-', [6]])
+  #   Glance::Filter.new(scope, 'status_id' => ['=', [3]], 'closed_on' => ['>t-', [6]])
   #
   # `filters` maps a filter name to [operator] or [operator, [values]].
   class Filter

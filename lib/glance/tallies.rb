@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Pulse
+module Glance
   # Tickets per assignee and status, all of them and the ones untouched for STALE_DAYS or more: two grouped
   # queries that the Overview (per status) and the Team (per person, and so per role) both read, run once per
   # scope.

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Pulse
+module Glance
   # The Overview page's numbers for one viewer and period, in the shape of the API's Overview type
   # (`roles` are the Team's; the initiative gauge comes from Initiatives).
   #
@@ -105,7 +105,7 @@ module Pulse
     def released_stage(status_id, moved)
       # no list shows "moved into Released": the nearest is the Released tickets closed in the period
       list = filter('status_id' => ['=', [status_id]], 'closed_on' => @scope.period)
-      { label: I18n.t('pulse.overview.released'), kind: 'released', tag_new: false, now: list.num(moved, exact: false),
+      { label: I18n.t('glance.overview.released'), kind: 'released', tag_new: false, now: list.num(moved, exact: false),
         moved_in: nil, reopened: nil }
     end
 
@@ -148,7 +148,7 @@ module Pulse
 
       rows = shown.map { |id, n| tracker_row(id, names[id], [id], n) }
       if rest.any?
-        rows << tracker_row(nil, I18n.t('pulse.overview.other_trackers', count: rest.size), rest.map(&:first), rest.sum(&:last))
+        rows << tracker_row(nil, I18n.t('glance.overview.other_trackers', count: rest.size), rest.map(&:first), rest.sum(&:last))
       end
       rows
     end

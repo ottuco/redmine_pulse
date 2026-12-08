@@ -1,6 +1,6 @@
 import { expect, type Page, type Request } from '@playwright/test';
 
-// Helpers for the Pulse pages. Specs start from `test` of ./session (`as('teo')` gives a signed-in page).
+// Helpers for the Glance pages. Specs start from `test` of ./session (`as('teo')` gives a signed-in page).
 
 // Console errors and uncaught exceptions of the page, so a spec can end with `expect(errors).toEqual([])`.
 export function watchErrors(page: Page): string[] {
@@ -12,17 +12,17 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
-// The data requests the app makes ("/pulse/api/<page>?..."), as they happen.
+// The data requests the app makes ("/glance/api/<page>?..."), as they happen.
 export function watchApi(page: Page): Request[] {
   const seen: Request[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/pulse/api/')) seen.push(request);
+    if (new URL(request.url()).pathname.startsWith('/glance/api/')) seen.push(request);
   });
   return seen;
 }
 
-// Opens a Pulse address and waits until the shell has its numbers (the "Updated" stamp is there).
-export async function openPulse(page: Page, path = '/pulse'): Promise<void> {
+// Opens a Glance address and waits until the shell has its numbers (the "Updated" stamp is there).
+export async function openGlance(page: Page, path = '/glance'): Promise<void> {
   await page.goto(path);
   await expect(page.getByTestId('stamp')).toBeVisible();
 }

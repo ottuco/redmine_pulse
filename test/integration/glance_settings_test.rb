@@ -2,9 +2,9 @@
 
 require_relative '../test_helper'
 
-class PulseSettingsTest < Redmine::IntegrationTest
+class GlanceSettingsTest < Redmine::IntegrationTest
   def test_default_config_is_the_full_settings_block
-    config = JSON.parse(Setting.plugin_pulse['config'])
+    config = JSON.parse(Setting.plugin_glance['config'])
 
     assert_equal 5, config['cache_minutes']
     assert_equal 3, config['team_min_open']

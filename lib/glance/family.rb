@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Pulse
+module Glance
   # The nested-set join from a ticket to the tickets below it, in any project. It adds the ancestor as the table
   # `initiatives` (the alias the callers group and filter on), so a query on `issues` reads as "a ticket below
   # `initiatives`". One copy, for History (a ticket and its sub-tickets) and Initiatives (sub-tickets only).

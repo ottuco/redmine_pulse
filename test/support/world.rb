@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
 # A small fictional company in Redmine, for the tests: a root project with two sub-projects and an
-# Initiatives project, one user per group, and a complete Pulse configuration.
+# Initiatives project, one user per group, and a complete Glance configuration.
 #
-#   world = PulseWorld.build
+#   world = GlanceWorld.build
 #   world.configure!
 #   world.ticket(project: world.api, status: world.in_progress, assigned_to: world.dev)
-class PulseWorld < Struct.new(
+class GlanceWorld < Struct.new(
   :eng, :api, :web, :initiatives, :other_root,
   :new, :in_progress, :in_review, :in_qa, :in_uat, :reopened, :feedback, :blocked, :on_hold,
   :done, :released, :closed, :rejected,
@@ -16,7 +16,7 @@ class PulseWorld < Struct.new(
   :member_role, :own_role, :fields, :urgent, :normal,
   keyword_init: true
 )
-  PASSWORD = 'pulse-pass-1'
+  PASSWORD = 'glance-pass-1'
 
   def self.build
     Builder.new.build
@@ -63,7 +63,7 @@ class PulseWorld < Struct.new(
 
   # Writes the settings as the settings page does: one JSON string.
   def configure!(overrides = {})
-    Setting.plugin_pulse = { 'config' => JSON.pretty_generate(config(overrides)) }
+    Setting.plugin_glance = { 'config' => JSON.pretty_generate(config(overrides)) }
     Setting.clear_cache
   end
 
@@ -90,12 +90,12 @@ class PulseWorld < Struct.new(
       trackers = tracker_records(statuses[:new])
       priorities = IssuePriority.where(type: 'IssuePriority').to_a
       projects = project_records(trackers.values)
-      groups = %i[devs qa ops csd pms leads].to_h { |key| [key, Group.create!(lastname: "Pulse #{key}")] }
+      groups = %i[devs qa ops csd pms leads].to_h { |key| [key, Group.create!(lastname: "Glance #{key}")] }
       users = user_records(groups)
       roles = role_records
       members(projects, groups, users, roles)
 
-      PulseWorld.new(
+      GlanceWorld.new(
         **projects, **statuses, **trackers, **groups, **users,
         member_role: roles[:member], own_role: roles[:own], fields: field_records(trackers[:initiative]),
         urgent: priorities.max_by(&:position), normal: priorities.find(&:is_default) || priorities.first
@@ -143,14 +143,14 @@ class PulseWorld < Struct.new(
     end
 
     def create_user(login)
-      User.create!(login: login.to_s, firstname: login.to_s.capitalize, lastname: 'Pulse', mail: "#{login}@example.test",
+      User.create!(login: login.to_s, firstname: login.to_s.capitalize, lastname: 'Glance', mail: "#{login}@example.test",
                    password: PASSWORD, password_confirmation: PASSWORD, language: 'en')
     end
 
     def role_records
       {
-        member: Role.create!(name: 'Pulse member', permissions: %i[view_issues], issues_visibility: 'all'),
-        own: Role.create!(name: 'Pulse own tickets', permissions: %i[view_issues], issues_visibility: 'own')
+        member: Role.create!(name: 'Glance member', permissions: %i[view_issues], issues_visibility: 'all'),
+        own: Role.create!(name: 'Glance own tickets', permissions: %i[view_issues], issues_visibility: 'own')
       }
     end
 
@@ -169,12 +169,12 @@ class PulseWorld < Struct.new(
         health: ['Healthy', 'At Risk', 'Critical'], impact: %w[Low Medium High]
       }
       fields = lists.to_h do |key, values|
-        [key, IssueCustomField.create!(name: "Pulse #{key}", field_format: 'list', possible_values: values,
+        [key, IssueCustomField.create!(name: "Glance #{key}", field_format: 'list', possible_values: values,
                                        is_for_all: true, tracker_ids: [initiative.id])]
       end
-      fields[:target] = IssueCustomField.create!(name: 'Pulse target', field_format: 'date', is_for_all: true,
+      fields[:target] = IssueCustomField.create!(name: 'Glance target', field_format: 'date', is_for_all: true,
                                                  tracker_ids: [initiative.id])
-      fields[:owner] = IssueCustomField.create!(name: 'Pulse owner', field_format: 'user', is_for_all: true,
+      fields[:owner] = IssueCustomField.create!(name: 'Glance owner', field_format: 'user', is_for_all: true,
                                                 tracker_ids: [initiative.id])
       fields
     end

@@ -2,7 +2,7 @@
 
 require 'digest/sha1'
 
-module Pulse
+module Glance
   # A page's payload per viewer, kept in Rails.cache for `cache_minutes`, and the forced recount that skips it.
   #
   # The entry is the payload Hash (plain values, never a Scope), the time it was computed and what it was
@@ -53,7 +53,7 @@ module Pulse
       entry = { computed_at: now.to_f, payload: yield }.merge(made_under)
       Rails.cache.write(key, entry, expires_in: ttl)
       ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
-      Rails.logger.info "pulse: #{@page} computed in #{ms} ms for user #{@user.id}"
+      Rails.logger.info "glance: #{@page} computed in #{ms} ms for user #{@user.id}"
       entry
     end
 
@@ -65,7 +65,7 @@ module Pulse
 
     # What the payload depends on besides the key and the age.
     def made_under
-      { today: @user.today.iso8601, settings: @settings.digest, version: Redmine::Plugin.find(:pulse).version }
+      { today: @user.today.iso8601, settings: @settings.digest, version: Redmine::Plugin.find(:glance).version }
     end
 
     def changed?(entry)
@@ -89,7 +89,7 @@ module Pulse
     end
 
     def key
-      @key ||= "pulse/v1/#{@user.id}/#{@page}/#{Digest::SHA1.hexdigest(digest_parts.join("\n"))}"
+      @key ||= "glance/v1/#{@user.id}/#{@page}/#{Digest::SHA1.hexdigest(digest_parts.join("\n"))}"
     end
 
     def digest_parts

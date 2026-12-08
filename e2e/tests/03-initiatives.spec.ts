@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { openPulse, tab, watchErrors } from '../helpers/pulse';
+import { openGlance, tab, watchErrors } from '../helpers/glance';
 import { test } from '../helpers/session';
 import { INITIATIVES, INITIATIVE_FACTS, LONG_SUBJECT } from '../helpers/seed';
 
@@ -12,12 +12,12 @@ const rows = (scope: Page | Locator) => scope.getByTestId('initiative-row');
 const row = (page: Page, subject: string) => rows(page).filter({ has: page.getByRole('link', { name: subject, exact: true }) });
 const panel = (page: Page) => page.getByRole('dialog');
 
-async function openInitiatives(page: Page, path = '/pulse/initiatives') {
-  await openPulse(page, path);
+async function openInitiatives(page: Page, path = '/glance/initiatives') {
+  await openGlance(page, path);
   await expect(page.getByTestId('callout')).toBeVisible();
 }
 
-// The initiative's id, from its row's link ("/pulse/initiatives/<id>").
+// The initiative's id, from its row's link ("/glance/initiatives/<id>").
 async function idOf(page: Page, subject: string): Promise<string> {
   const href = (await row(page, subject).getByRole('link', { name: subject, exact: true }).getAttribute('href')) ?? '';
   const match = /\/initiatives\/(\d+)/.exec(href);
@@ -154,7 +154,7 @@ test('initiatives: an impact chip filters the rows on the page, All brings them 
   // groups with nothing left are not shown; the others count what is left
   await expect(page.locator('[data-group]')).toHaveCount(2);
   await expect(group(page, 'Active').getByTestId('group-count')).toHaveText('1');
-  await expect(page).toHaveURL(/\/pulse\/initiatives$/);
+  await expect(page).toHaveURL(/\/glance\/initiatives$/);
 
   await chips.first().click();
   await expect(rows(page)).toHaveCount(total);
@@ -164,13 +164,13 @@ test('initiatives: an impact chip filters the rows on the page, All brings them 
 test('initiatives: a row opens the side panel, Escape closes it and restores the address and the focus', async ({ as }) => {
   const page = await as('teo');
   const errors = watchErrors(page);
-  await openInitiatives(page, '/pulse/initiatives?days=30');
+  await openInitiatives(page, '/glance/initiatives?days=30');
   await expect(page.locator('th').filter({ hasText: 'Updates' }).first()).toHaveText('Updates, last 30 days');
   const id = await idOf(page, 'Mobile SDK refresh');
 
   // a click on the row (not on its link) opens the panel
   await row(page, 'Mobile SDK refresh').getByTestId('initiative-updates').click();
-  await expect(page).toHaveURL(new RegExp(`/pulse/initiatives/${id}\\?days=30$`));
+  await expect(page).toHaveURL(new RegExp(`/glance/initiatives/${id}\\?days=30$`));
   const dialog = panel(page);
   await expect(dialog).toBeVisible();
   // it slides in from the right edge; once settled it is 460 px wide and touches the edge
@@ -199,7 +199,7 @@ test('initiatives: a row opens the side panel, Escape closes it and restores the
 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL(/\/pulse\/initiatives\?days=30$/);
+  await expect(page).toHaveURL(/\/glance\/initiatives\?days=30$/);
   // focus goes back to the row it came from
   await expect(row(page, 'Mobile SDK refresh').getByRole('link', { name: 'Mobile SDK refresh' })).toBeFocused();
   expect(errors).toEqual([]);
@@ -213,7 +213,7 @@ test('initiatives: the scrim closes the panel, the keyboard opens a row, the pan
   // keyboard: focus the row's link, Enter
   await row(page, 'Fraud rules engine').getByRole('link', { name: 'Fraud rules engine' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`/pulse/initiatives/${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/glance/initiatives/${id}$`));
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByTestId('panel-details')).toContainText('Last 7 days');
 
@@ -229,7 +229,7 @@ test('initiatives: the scrim closes the panel, the keyboard opens a row, the pan
   // a click outside the panel closes it
   await page.mouse.click(40, 300);
   await expect(panel(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/pulse\/initiatives$/);
+  await expect(page).toHaveURL(/\/glance\/initiatives$/);
 });
 
 test('initiatives: an address with an id opens the panel on load; an unknown id shows no panel and leaves the address', async ({ as }) => {
@@ -237,21 +237,21 @@ test('initiatives: an address with an id opens the panel on load; an unknown id 
   await openInitiatives(page);
   const id = await idOf(page, 'Partner portal');
 
-  await openPulse(page, `/pulse/initiatives/${id}`);
+  await openGlance(page, `/glance/initiatives/${id}`);
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByRole('heading', { name: 'Partner portal' })).toBeVisible();
   // no sub-tickets under this one? it has two, both not started
   await expect(panel(page).getByTestId('panel-subs')).toContainText('2');
 
-  await openPulse(page, '/pulse/initiatives/999999999');
+  await openGlance(page, '/glance/initiatives/999999999');
   await expect(page.getByTestId('callout')).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/pulse\/initiatives$/);
+  await expect(page).toHaveURL(/\/glance\/initiatives$/);
 
   // the panel of an initiative without sub-tickets says so
   await openInitiatives(page);
   const empty = await idOf(page, 'Self-serve onboarding');
-  await openPulse(page, `/pulse/initiatives/${empty}`);
+  await openGlance(page, `/glance/initiatives/${empty}`);
   await expect(panel(page)).toContainText('No tickets are linked under this initiative yet');
 });
 
@@ -259,17 +259,17 @@ test('initiatives: closing the panel replaces its history entry, so Back leaves 
   const page = await as('teo');
   await openInitiatives(page);
   await page.getByRole('tab', { name: 'Overview' }).click();
-  await expect(page).toHaveURL(/\/pulse\/$/);
+  await expect(page).toHaveURL(/\/glance\/$/);
   await tab(page, 'Initiatives').click();
   await row(page, 'Mobile SDK refresh').getByTestId('initiative-updates').click();
   await expect(panel(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel(page)).toHaveCount(0);
   await page.goBack();                                  // the entry before the panel: the list as it was
-  await expect(page).toHaveURL(/\/pulse\/initiatives$/);
+  await expect(page).toHaveURL(/\/glance\/initiatives$/);
   await expect(panel(page)).toHaveCount(0);
   await page.goBack();
-  await expect(page).toHaveURL(/\/pulse\/$/);
+  await expect(page).toHaveURL(/\/glance\/$/);
 });
 
 test('initiatives: the focus ring of a row link is not clipped by any container', async ({ as }) => {
@@ -296,7 +296,7 @@ test('initiatives: the focus ring of a row link is not clipped by any container'
 test('initiatives: with no active initiative the callout shows a dash, not "0 of 0"', async ({ as }) => {
   const page = await as('teo');
   // the page's own data with the active count taken away (no seeded viewer sees a company without active initiatives)
-  await page.route('**/pulse/api/initiatives**', async (route) => {
+  await page.route('**/glance/api/initiatives**', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
     body.facts = { ...body.facts, active: 0, late_active: 0, late_healthy: 0 };
@@ -312,16 +312,16 @@ test('initiatives: with no active initiative the callout shows a dash, not "0 of
 test('initiatives: a viewer who can open nothing gets the message, no tables, no panel, and no initiatives gauge on Overview', async ({ as }) => {
   const zed = await as('zed');
   const errors = watchErrors(zed);
-  await openPulse(zed, '/pulse/initiatives');
+  await openGlance(zed, '/glance/initiatives');
   await expect(zed.getByText("You can't open the Initiatives project in Redmine.")).toBeVisible();
   await expect(zed.locator('table')).toHaveCount(0);
   await expect(zed.getByTestId('callout')).toHaveCount(0);
 
   // an id in the address is dropped too
-  await openPulse(zed, '/pulse/initiatives/1');
+  await openGlance(zed, '/glance/initiatives/1');
   await expect(zed.getByText("You can't open the Initiatives project in Redmine.")).toBeVisible();
   await expect(panel(zed)).toHaveCount(0);
-  await expect(zed).toHaveURL(/\/pulse\/initiatives$/);
+  await expect(zed).toHaveURL(/\/glance\/initiatives$/);
 
   await tab(zed, 'Overview').click();
   await expect(zed.getByTestId('pipeline')).toBeVisible();

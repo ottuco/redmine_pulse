@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { choose, openPulse, watchErrors } from '../helpers/pulse';
+import { choose, openGlance, watchErrors } from '../helpers/glance';
 import { test } from '../helpers/session';
 import { OVERVIEW, ROLES } from '../helpers/seed';
 
@@ -11,8 +11,8 @@ const stages = (page: Page) => page.locator('[data-stage]');
 const stage = (page: Page, label: string) => page.locator(`[data-stage="${label}"]`);
 const stageLink = (page: Page, label: string) => stage(page, label).getByTestId('stage-now');
 
-async function openOverview(page: Page, path = '/pulse') {
-  await openPulse(page, path);
+async function openOverview(page: Page, path = '/glance') {
+  await openGlance(page, path);
   await expect(page.getByTestId('pipeline')).toBeVisible();
   await expect(stage(page, 'New')).toBeVisible();
 }
@@ -58,7 +58,7 @@ test('overview: the pipeline shows the seeded counts in order, In UAT tagged New
   await expect(stage(page, 'In UAT')).not.toContainText('not used yet');
 
   // one project where nothing is in In UAT and nothing moved in
-  await openOverview(page, '/pulse?project=atlas-web');
+  await openOverview(page, '/glance?project=atlas-web');
   await expect(stage(page, 'In UAT').getByTestId('stage-count')).toHaveText('0');
   await expect(stage(page, 'In UAT').getByText('New', { exact: true })).toBeVisible();
   await expect(stage(page, 'In UAT')).toContainText('not used yet');
@@ -111,7 +111,7 @@ test('overview: a stage count opens the Redmine list with the same total in a ne
   await expect(qa).toHaveAttribute('target', '_blank');
   expect(await listTotal(page, qa)).toBe(7);
   // the page itself did not navigate
-  await expect(page).toHaveURL(/\/pulse\/?$/);
+  await expect(page).toHaveURL(/\/glance\/?$/);
   // the waiting pile, an exact number too
   expect(await listTotal(page, page.getByTestId('pipeline-side').getByRole('link', { name: String(OVERVIEW.all7.waiting) }))).toBe(OVERVIEW.all7.waiting);
   // "moved in" is approximate and says so
@@ -154,7 +154,7 @@ test('overview: the initiatives gauge names the initiatives with no target date 
   await expect(page.getByTestId('gauges')).not.toContainText('no target date');
 
   const other = await as('teo');
-  await other.route('**/pulse/api/overview*', async (route) => {
+  await other.route('**/glance/api/overview*', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
     body.gauges.initiatives_late = 1;
@@ -167,7 +167,7 @@ test('overview: the initiatives gauge names the initiatives with no target date 
 
 test('overview: no Security gauge when no Security tracker is set up', async ({ as }) => {
   const page = await as('teo');
-  await page.route('**/pulse/api/overview*', async (route) => {
+  await page.route('**/glance/api/overview*', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
     body.security = null;
@@ -229,7 +229,7 @@ test('overview: the weekly chart has a tooltip on hover of a week', async ({ as 
   // 8 weeks of data: eight x positions to hover over
   const box = (await chart.locator('svg').first().boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.5, { steps: 4 });
-  const tip = page.locator('.pulse-tip');
+  const tip = page.locator('.glance-tip');
   await expect(tip).toBeVisible();
   await expect(tip).toContainText('Week of');
   await expect(tip).toContainText(/Closed \d/);
@@ -249,7 +249,7 @@ test('overview: the weekly chart has a tooltip on hover of a week', async ({ as 
 test('overview: close last values keep apart labels, and the y ticks are whole numbers', async ({ as }) => {
   const page = await as('teo');
   // last week: opened 1, closed 2; the others 0-2: a tiny scale where fractional ticks and touching labels would show
-  await page.route('**/pulse/api/overview*', async (route) => {
+  await page.route('**/glance/api/overview*', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
     body.weeks = body.weeks.map((w: { start: string }, i: number) => ({ ...w, opened: i % 3, closed: i === 7 ? 2 : 1, partial: i === 7 }));
@@ -325,14 +325,14 @@ test('overview: By team rows show people and finished, and a row opens the Team 
   }
 
   await rows.filter({ hasText: 'QA' }).getByRole('link', { name: /^QA/ }).click();
-  await expect(page).toHaveURL(/\/pulse\/team\?role=qa$/);
+  await expect(page).toHaveURL(/\/glance\/team\?role=qa$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team');
 
   // clicking the row's bar works the same way, and keeps the other filters
-  await page.goto('/pulse?days=30');
+  await page.goto('/glance?days=30');
   await expect(page.getByTestId('roles')).toBeVisible();
   await page.getByTestId('roles').getByTestId('bar-row').filter({ hasText: 'PMs' }).getByTestId('stack').click();
-  await expect(page).toHaveURL(/\/pulse\/team\?days=30&role=pms$/);
+  await expect(page).toHaveURL(/\/glance\/team\?days=30&role=pms$/);
 });
 
 test('overview: the legend names the bucket colours', async ({ as }) => {

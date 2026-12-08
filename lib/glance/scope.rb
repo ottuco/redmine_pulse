@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Pulse
+module Glance
   # What one viewer looks at: the project (the root, or one project inside its tree) and the period.
   # The tree is the root project's, without archived projects and without the Initiatives project.
   class Scope
@@ -57,7 +57,7 @@ module Pulse
       tree.select { |p| p.lft >= project.lft && p.rgt <= project.rgt }.map(&:id)
     end
 
-    # The query parameters every Pulse list starts from: the project's issue list, every subproject
+    # The query parameters every Glance list starts from: the project's issue list, every subproject
     # except Initiatives (all of them when no Initiatives project is set).
     def base_params
       initiatives_id = @settings.initiatives_project_id
@@ -125,7 +125,7 @@ module Pulse
     end
 
     def hidden_project_summary
-      { id: project.id, name: I18n.t('label_pulse_all_projects'), identifier: '' }
+      { id: project.id, name: I18n.t('label_glance_all_projects'), identifier: '' }
     end
 
     def project_summary(record)

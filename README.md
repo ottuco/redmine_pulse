@@ -1,6 +1,6 @@
-# Pulse for Redmine
+# Glance for Redmine
 
-Pulse adds a full-page view to Redmine at `/pulse` that shows, in a few seconds, how busy a team is: what is being worked on, what is stuck, what is late, and who carries it. The counts are live, cached for a few minutes, and worked out for whoever is looking, so every number matches what that person can open in Redmine. Every number is a link to the Redmine issue list behind it.
+Glance adds a full-page view to Redmine at `/glance` that shows, in a few seconds, how busy a team is: what is being worked on, what is stuck, what is late, and who carries it. The counts are live, cached for a few minutes, and worked out for whoever is looking, so every number matches what that person can open in Redmine. Every number is a link to the Redmine issue list behind it.
 
 It works on stock Redmine 6.1 and 7.0 and adds no database tables, no migrations and no core patches. The page has three tabs (Overview, Initiatives, Team) and is in English.
 
@@ -13,7 +13,7 @@ It works on stock Redmine 6.1 and 7.0 and adds no database tables, no migrations
 - **A line chart** of tickets opened and closed per week, the last 8 weeks.
 - **Stacked bars by tracker** (the 7 biggest, then the rest in one row; the Security tracker carries a note) and **by team** (one bar per role; a row opens the Team page for that role).
 
-**Initiatives.** The tickets of one project that holds your initiatives, in one table per status group, busiest first: stage and next stage, target date ("6 weeks late" or "in 4 weeks"), health, a thin bar of the sub-tickets by bucket (across every project), and the updates in the period. A callout counts the active initiatives past their target date (and how many of those are still marked healthy) and the initiatives that have sub-tickets. Impact chips filter the tables. A row opens a side panel (`/pulse/initiatives/<id>`) with the owner, dates, the sub-tickets by bucket, the projects they are in and the last activity.
+**Initiatives.** The tickets of one project that holds your initiatives, in one table per status group, busiest first: stage and next stage, target date ("6 weeks late" or "in 4 weeks"), health, a thin bar of the sub-tickets by bucket (across every project), and the updates in the period. A callout counts the active initiatives past their target date (and how many of those are still marked healthy) and the initiatives that have sub-tickets. Impact chips filter the tables. A row opens a side panel (`/glance/initiatives/<id>`) with the owner, dates, the sub-tickets by bucket, the projects they are in and the last activity.
 
 **Team.** A role filter (Everyone, then each role with its people count), four totals for the selection (being worked on, waiting on someone, finished in the period, untouched for 30 days or more) and a table of the people with enough open tickets, most worked on first, each with a stacked bar of their tickets. Your own row is marked "You". Finished tickets are credited to whoever was the assignee when the ticket reached a finished status.
 
@@ -21,7 +21,7 @@ The top bar has a project filter (the nested projects you can open), a period fi
 
 ## Who sees what
 
-Every logged-in user gets a **Pulse** item in the top menu and all three pages. Anonymous visitors are sent to the login page (the data answers 401).
+Every logged-in user gets a **Glance** item in the top menu and all three pages. Anonymous visitors are sent to the login page (the data answers 401).
 
 **Every number counts only the tickets the viewer can open**, by the rule Redmine uses for its own issue lists: project membership, the role's issue visibility, private tickets. Two people looking at the same page can see different numbers, and each number's link opens the list that gives it for that person. A viewer who cannot open the root project still sees the counts of the projects they can open, without links and without the root project's name.
 
@@ -33,11 +33,11 @@ Every logged-in user gets a **Pulse** item in the top menu and all three pages. 
 
 ```sh
 cd /path/to/redmine/plugins
-git clone --branch v0.1.0 https://github.com/ottuco/redmine_pulse.git pulse
+git clone --branch v0.1.0 https://github.com/ottuco/redmine_glance.git glance
 # restart Redmine
 ```
 
-The folder must be called `pulse`. There are no migrations. Then open Administration, Plugins, Pulse, **Configure** and fill in the settings below. Until they are valid (a root project and at least one bucket), the data answers 503 and the page says Pulse is not set up.
+The folder must be called `glance`. There are no migrations. Then open Administration, Plugins, Glance, **Configure** and fill in the settings below. Until they are valid (a root project and at least one bucket), the data answers 503 and the page says Glance is not set up.
 
 ## Settings
 
@@ -133,7 +133,7 @@ Everything runs in Docker against a stock Redmine; nothing is installed on the h
 ```sh
 bin/test 6.1                                        # tests + production boot check
 bin/test 7.0
-bin/test 6.1 TEST=integration/pulse_page_test.rb    # one file
+bin/test 6.1 TEST=integration/glance_page_test.rb    # one file
 bin/test 6.1 SERVER=1                               # serve http://localhost:3000 (admin / admin)
 bin/e2e 6.1                                         # Playwright against a seeded demo company (also 7.0)
 bin/e2e 6.1 KEEP=1 APP_ONLY=1                       # leave the demo on http://127.0.0.1:3002 (users in test/e2e_seed.rb)
@@ -145,7 +145,7 @@ The tests go through the real routes, and every exact number is checked against 
 cd frontend
 npm ci
 npm run typecheck
-npm run build        # writes assets/javascripts/pulse.js, assets/stylesheets/pulse.css and the font
+npm run build        # writes assets/javascripts/glance.js, assets/stylesheets/glance.css and the font
 ```
 
 `AGENTS.md` describes the code layout.

@@ -1,8 +1,8 @@
 {
-  "name": "redmine-pulse-e2e",
+  "name": "redmine-glance-e2e",
   "private": true,
   "version": "0.1.0",
-  "description": "Playwright end-to-end tests for the Pulse plugin (run with bin/e2e)",
+  "description": "Playwright end-to-end tests for the Glance plugin (run with bin/e2e)",
   "scripts": {
     "test": "playwright test"
   },

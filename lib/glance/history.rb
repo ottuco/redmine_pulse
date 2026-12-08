@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Pulse
+module Glance
   # Numbers read from the tickets' history, which no issue-list filter can give exactly: status changes
   # (journal details) in the period, and opened and closed per week. SQL over the tickets the viewer can open
   # (Issue.visible) in the scope's projects, the same set the issue lists show.

@@ -1,7 +1,7 @@
 en:
-  label_pulse: Pulse
-  label_pulse_all_projects: All projects you can open
-  pulse:
+  label_glance: Glance
+  label_glance_all_projects: All projects you can open
+  glance:
     roles:
       other: Other
       everyone: Everyone
@@ -11,9 +11,9 @@ en:
         one: Other %{count} tracker
         other: Other %{count} trackers
     settings:
-      help: "Pulse is configured with one JSON document. Ids are Redmine ids (projects, statuses, trackers, groups, priorities, custom fields)."
-      errors: "Pulse is not ready. Fix these, then save again:"
-      warnings: "Pulse ignored these, which no longer exist or are not valid:"
+      help: "Glance is configured with one JSON document. Ids are Redmine ids (projects, statuses, trackers, groups, priorities, custom fields)."
+      errors: "Glance is not ready. Fix these, then save again:"
+      warnings: "Glance ignored these, which no longer exist or are not valid:"
       config: Settings (JSON)
       not_json: "the settings are not valid JSON: %{message}"
       not_object: "the settings must be a JSON object"

@@ -2,11 +2,11 @@
 
 require_relative '../test_helper'
 
-# The roles, finished credit and people of /pulse/api/team, over a small known company.
+# The roles, finished credit and people of /glance/api/team, over a small known company.
 class TeamApiTest < Redmine::IntegrationTest
   def setup
     super
-    @world = PulseWorld.build
+    @world = GlanceWorld.build
     @world.configure!
     @now = Time.current
   end
@@ -37,12 +37,12 @@ class TeamApiTest < Redmine::IntegrationTest
   end
 
   def login(user = @world.lead)
-    log_user(user.login, PulseWorld::PASSWORD)
+    log_user(user.login, GlanceWorld::PASSWORD)
     user
   end
 
   def team(params = {})
-    get '/pulse/api/team', params: params
+    get '/glance/api/team', params: params
     assert_response :success
     JSON.parse(response.body)
   end
@@ -165,7 +165,7 @@ class TeamApiTest < Redmine::IntegrationTest
   # A link names only the people who can be in its list (open tickets for the open-ticket links, a credited
   # finished ticket for the finished one), so it stays short however many idle accounts a role has.
   def test_role_links_name_only_the_people_with_tickets
-    idle = User.create!(login: 'idle', firstname: 'Idle', lastname: 'Pulse', mail: 'idle@example.test')
+    idle = User.create!(login: 'idle', firstname: 'Idle', lastname: 'Glance', mail: 'idle@example.test')
     @world.devs.users << idle
     tickets(@world.dev, 2, status: @world.in_progress)
     tickets(@world.dev, 1, status: @world.feedback, updated_on: @now - 40.days)
@@ -192,7 +192,7 @@ class TeamApiTest < Redmine::IntegrationTest
     tickets(@world.outsider, 1, status: @world.feedback)
     tickets(@world.outsider, 1, status: @world.released, closed_on: @now) # closed: not an open ticket
     tickets(@world.dev, 4) # in a mapped group
-    User.create!(login: 'idle', firstname: 'Idle', lastname: 'Pulse', mail: 'idle@example.test') # no ticket
+    User.create!(login: 'idle', firstname: 'Idle', lastname: 'Glance', mail: 'idle@example.test') # no ticket
     login
     body = team
 
@@ -217,10 +217,10 @@ class TeamApiTest < Redmine::IntegrationTest
   end
 
   def test_locked_people_with_open_tickets_count
-    locked = User.create!(login: 'gone', firstname: 'Gone', lastname: 'Pulse', mail: 'gone@example.test',
+    locked = User.create!(login: 'gone', firstname: 'Gone', lastname: 'Glance', mail: 'gone@example.test',
                           status: Principal::STATUS_LOCKED)
     @world.devs.users << locked
-    stray = User.create!(login: 'stray', firstname: 'Stray', lastname: 'Pulse', mail: 'stray@example.test',
+    stray = User.create!(login: 'stray', firstname: 'Stray', lastname: 'Glance', mail: 'stray@example.test',
                          status: Principal::STATUS_LOCKED)
     tickets(locked, 3)
     tickets(stray, 1)
@@ -423,7 +423,7 @@ class TeamApiTest < Redmine::IntegrationTest
     tickets(@world.tester, 2, status: @world.feedback)
     change(tickets(@world.dev, 1).first, at: @now - 1.hour, status: @world.done)
     login
-    overview = JSON.parse(get('/pulse/api/overview') && response.body)
+    overview = JSON.parse(get('/glance/api/overview') && response.body)
 
     assert_equal team['roles'], overview['roles']
     assert_equal 7, overview['roles'].size
@@ -471,11 +471,11 @@ class TeamApiTest < Redmine::IntegrationTest
   end
 
   def test_team_endpoint_is_json_api
-    get '/pulse/api/team'
+    get '/glance/api/team'
     assert_response :unauthorized
     @world.configure!('buckets' => {})
     login
-    get '/pulse/api/team'
+    get '/glance/api/team'
     assert_response :service_unavailable
     @world.configure!
     body = team('days' => '30', 'project' => 'api')
@@ -489,7 +489,7 @@ class TeamApiTest < Redmine::IntegrationTest
   # lookups included): 61 to 66 queries, 3 of them on issues.
   def test_team_runs_a_bounded_number_of_queries
     8.times do |i|
-      user = User.create!(login: "extra#{i}", firstname: 'Extra', lastname: "Pulse#{i}", mail: "extra#{i}@example.test")
+      user = User.create!(login: "extra#{i}", firstname: 'Extra', lastname: "Glance#{i}", mail: "extra#{i}@example.test")
       tickets(user, 3)
     end
     tickets(@world.dev, 3)

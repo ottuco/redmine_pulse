@@ -4,7 +4,7 @@
 @import "shadcn-vue/tailwind.css";
 
 /*
- * The look of Pulse. These are the only colours and the only typeface: shadcn's default theme is replaced.
+ * The look of Glance. These are the only colours and the only typeface: shadcn's default theme is replaced.
  * Ink is a warm charcoal on white; data colours are the bucket colours (validated for colour blindness).
  */
 :root {
@@ -157,13 +157,13 @@
   --vis-tooltip-box-shadow: none;
   --vis-tooltip-backdrop-filter: none;
 }
-.pulse-tip {
+.glance-tip {
   font-family: var(--font-sans);
   font-size: 12.5px;
   line-height: 1.35;
   max-width: 260px;
 }
-.pulse-tip b {
+.glance-tip b {
   font-weight: 600;
 }
 

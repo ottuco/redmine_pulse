@@ -5,18 +5,18 @@ require_relative '../test_helper'
 class SettingsTest < Redmine::IntegrationTest
   def setup
     super
-    @world = PulseWorld.build
+    @world = GlanceWorld.build
   end
 
   def test_settings_ready_only_when_root_and_buckets_set
     log_user('jsmith', 'jsmith')
 
-    get '/pulse/api/overview'
+    get '/glance/api/overview'
     assert_response :service_unavailable
     assert_equal({ 'error' => 'not_configured' }, JSON.parse(response.body))
 
     @world.configure!
-    get '/pulse/api/overview'
+    get '/glance/api/overview'
     assert_response :success
     assert_equal @world.eng.id, JSON.parse(response.body)['meta']['project']['id']
   end
@@ -27,7 +27,7 @@ class SettingsTest < Redmine::IntegrationTest
     [{ 'root_project_id' => nil }, { 'root_project_id' => 999_999 }, { 'buckets' => {} },
      { 'buckets' => { '999999' => 'working' } }].each do |override|
       @world.configure!(override)
-      get '/pulse/api/overview'
+      get '/glance/api/overview'
       assert_response :service_unavailable, "settings #{override} should not be ready"
     end
   end
@@ -42,7 +42,7 @@ class SettingsTest < Redmine::IntegrationTest
     @world.ticket(status: @world.in_progress)
 
     log_user('admin', 'admin')
-    get '/pulse/api/overview'
+    get '/glance/api/overview'
     assert_response :success
     body = JSON.parse(response.body)
     warnings = body['meta']['warnings']
@@ -55,7 +55,7 @@ class SettingsTest < Redmine::IntegrationTest
 
     reset!
     log_user('jsmith', 'jsmith')
-    get '/pulse/api/overview'
+    get '/glance/api/overview'
     assert_response :success
     assert_equal [], JSON.parse(response.body)['meta']['warnings']
   end
@@ -71,7 +71,7 @@ class SettingsTest < Redmine::IntegrationTest
     )
     log_user('admin', 'admin')
 
-    get '/pulse/api/team'
+    get '/glance/api/team'
     assert_response :success
     body = JSON.parse(response.body)
     assert_equal %w[devs other], body['roles'].map { |r| r['key'] }
@@ -81,36 +81,36 @@ class SettingsTest < Redmine::IntegrationTest
     assert_match(/other.*reserved/, body['meta']['warnings'].first)
     assert_match(/everyone.*reserved/, body['meta']['warnings'].last)
 
-    get '/settings/plugin/pulse'
-    assert_select '.pulse-warnings li', text: /everyone.*reserved/
+    get '/settings/plugin/glance'
+    assert_select '.glance-warnings li', text: /everyone.*reserved/
   end
 
   def test_settings_page_shows_parse_errors
     log_user('admin', 'admin')
-    post '/settings/plugin/pulse', params: { settings: { config: '{not json' } }
-    get '/settings/plugin/pulse'
+    post '/settings/plugin/glance', params: { settings: { config: '{not json' } }
+    get '/settings/plugin/glance'
 
     assert_response :success
-    assert_select '.pulse-errors li', text: /not valid JSON/
+    assert_select '.glance-errors li', text: /not valid JSON/
     assert_select 'textarea[name="settings[config]"]', text: /\{not json/
 
-    get '/pulse/api/overview'
+    get '/glance/api/overview'
     assert_response :service_unavailable
     assert_equal 'not_configured', JSON.parse(response.body)['error']
 
-    post '/settings/plugin/pulse', params: { settings: { config: JSON.pretty_generate(@world.config) } }
-    get '/settings/plugin/pulse'
-    assert_select '.pulse-errors', 0
-    get '/pulse/api/overview'
+    post '/settings/plugin/glance', params: { settings: { config: JSON.pretty_generate(@world.config) } }
+    get '/settings/plugin/glance'
+    assert_select '.glance-errors', 0
+    get '/glance/api/overview'
     assert_response :success
   end
 
   def test_settings_page_lists_warnings
     @world.configure!('urgent_priority_ids' => [777_777])
     log_user('admin', 'admin')
-    get '/settings/plugin/pulse'
+    get '/settings/plugin/glance'
 
-    assert_select '.pulse-errors', 0
-    assert_select '.pulse-warnings li', text: /777777/
+    assert_select '.glance-errors', 0
+    assert_select '.glance-warnings li', text: /777777/
   end
 end

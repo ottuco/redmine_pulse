@@ -2,13 +2,13 @@
 
 require_relative '../test_helper'
 
-# The numbers of /pulse/api/overview, over a small known company.
+# The numbers of /glance/api/overview, over a small known company.
 class OverviewApiTest < Redmine::IntegrationTest
   PIPELINE_LABELS = ['New', 'In progress', 'In review', 'In QA', 'In UAT', 'Done', 'Released'].freeze
 
   def setup
     super
-    @world = PulseWorld.build
+    @world = GlanceWorld.build
     @world.configure!
     @now = Time.current
   end
@@ -51,13 +51,13 @@ class OverviewApiTest < Redmine::IntegrationTest
   end
 
   def overview(params = {})
-    get '/pulse/api/overview', params: params
+    get '/glance/api/overview', params: params
     assert_response :success
     JSON.parse(response.body)
   end
 
   def login(user = @world.dev)
-    log_user(user.login, PulseWorld::PASSWORD)
+    log_user(user.login, GlanceWorld::PASSWORD)
     user
   end
 

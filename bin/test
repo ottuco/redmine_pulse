@@ -4,7 +4,7 @@
 #   bin/test [6.1|7.0] [TEST=path] [SERVER=1] [SEED=e2e] [BOOT=1]
 #
 #   6.1 | 7.0  Redmine version (default 6.1): the release tarball from redmine.org, checksum-verified
-#   TEST=      run one test file (path inside test/, e.g. integration/pulse_page_test.rb)
+#   TEST=      run one test file (path inside test/, e.g. integration/glance_page_test.rb)
 #   SERVER=1   no tests: load Redmine's fixtures into a development SQLite DB and serve
 #              http://localhost:3000 (admin / admin) for a look around
 #   SEED=e2e   with SERVER=1: also load the demo data of the end-to-end tests (test/e2e_seed.rb). Used by bin/e2e.
@@ -52,7 +52,7 @@ docker run --rm -i \
   ${NAME_ARGS[@]+"${NAME_ARGS[@]}"} \
   ${PORT_ARGS[@]+"${PORT_ARGS[@]}"} \
   -v "${REPO}:/plugin:ro" \
-  -v "redmine-pulse-bundle-${VER}:/bundle" \
+  -v "redmine-glance-bundle-${VER}:/bundle" \
   -e "RELEASE=${RELEASE}" -e "SHA=${SHA}" -e "TEST=${TEST}" -e "SERVER=${SERVER}" -e "BOOT=${BOOT}" -e "SEED=${SEED}" \
   -e BUNDLE_PATH=/bundle -e BUNDLE_JOBS=4 -e BUNDLE_SILENCE_ROOT_WARNING=1 \
   "ruby:${RUBY}" bash -euo pipefail -s <<'INNER'
@@ -60,8 +60,8 @@ mkdir /redmine && cd /redmine
 curl -fsSL -o /tmp/redmine.tar.gz "https://www.redmine.org/releases/redmine-${RELEASE}.tar.gz"
 echo "${SHA}  /tmp/redmine.tar.gz" | sha256sum -c --quiet
 tar xzf /tmp/redmine.tar.gz --strip-components=1
-mkdir -p plugins/pulse files log tmp
-tar -C /plugin --exclude=./.git --exclude=./e2e --exclude=./frontend --exclude=./.github -cf - . | tar -C plugins/pulse -xf -
+mkdir -p plugins/glance files log tmp
+tar -C /plugin --exclude=./.git --exclude=./e2e --exclude=./frontend --exclude=./.github -cf - . | tar -C plugins/glance -xf -
 
 cat > config/database.yml <<'YML'
 test:
@@ -82,7 +82,7 @@ if [ -n "${SERVER}" ]; then
   bin/rails db:create db:migrate redmine:plugins:migrate
   bin/rails db:fixtures:load
   if [ "${SEED}" = "e2e" ]; then
-    E2E_SEED=1 bin/rails runner "$(cat plugins/pulse/test/e2e_seed.rb)"
+    E2E_SEED=1 bin/rails runner "$(cat plugins/glance/test/e2e_seed.rb)"
   fi
   exec bin/rails server -b 0.0.0.0 -p 3000
 fi
@@ -91,12 +91,12 @@ export RAILS_ENV=test
 bin/rails db:create db:migrate redmine:plugins:migrate
 
 if [ -n "${TEST}" ]; then
-  [ -f "${TEST}" ] || TEST="plugins/pulse/test/${TEST}"
+  [ -f "${TEST}" ] || TEST="plugins/glance/test/${TEST}"
   exec bin/rails test "${TEST}"
 fi
 
 status=0
-[ -n "${BOOT}" ] || bin/rails redmine:plugins:test NAME=pulse || status=$?
+[ -n "${BOOT}" ] || bin/rails redmine:plugins:test NAME=glance || status=$?
 
 # Production boot check: production eager-loads every class (plugin lib/ and app/ included) before
 # the plugin's after_initialize block runs, a load order the test environment never has.
@@ -106,7 +106,7 @@ export RAILS_ENV=production SECRET_KEY_BASE=dummy
 rm -f db/schema.rb
 if bin/rails db:create db:migrate >/tmp/boot-setup.log 2>&1 &&
    bin/rails runner '
-     abort "pulse menu missing" unless Redmine::MenuManager.items(:top_menu).any? { |i| i.name == :pulse }
+     abort "glance menu missing" unless Redmine::MenuManager.items(:top_menu).any? { |i| i.name == :glance }
      puts :boot_ok'; then
   :
 else

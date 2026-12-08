@@ -4,7 +4,7 @@ require File.expand_path('../../../test/test_helper', __dir__)
 require_relative 'support/world'
 
 # Helpers shared by the integration tests.
-module PulseAssertions
+module GlanceAssertions
   # A number must equal the length of the list its link opens: fetch that list as JSON, as the same
   # user (the REST API ignores the session, so the user's API key is sent), and compare the totals.
   def assert_matches_list(num, user, message = nil)
@@ -17,4 +17,4 @@ module PulseAssertions
   end
 end
 
-Redmine::IntegrationTest.include PulseAssertions
+Redmine::IntegrationTest.include GlanceAssertions

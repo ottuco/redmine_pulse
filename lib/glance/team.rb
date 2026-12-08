@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Pulse
+module Glance
   # The Team page's numbers for one viewer and period, in the shape of the API's Team type: one row per role
   # (also the Overview's `roles`), and the people with enough open tickets.
   #
@@ -114,7 +114,7 @@ module Pulse
       mine = { 'assigned_to_id' => ['=', ids.select { |id| open_counts.key?(id) }] }
       credited = ids.select { |id| finished_counts.key?(id) }
       {
-        key: key, label: key == 'everyone' ? I18n.t('pulse.roles.everyone') : @role_map.label(key), people: people, counts: counts,
+        key: key, label: key == 'everyone' ? I18n.t('glance.roles.everyone') : @role_map.label(key), people: people, counts: counts,
         total: filter(mine.merge('status_id' => ['o'])).num(counts.values.sum),
         working: bucket_num(mine, :working, counts),
         waiting: bucket_num(mine, :waiting, counts),

@@ -8,7 +8,7 @@ export interface PageData<T> {
   loading: Ref<boolean>            // a request is running (first load, new filters or a recount)
 }
 
-export const pageDataKey: InjectionKey<PageData<unknown>> = Symbol('pulse page data')
+export const pageDataKey: InjectionKey<PageData<unknown>> = Symbol('glance page data')
 
 // In a page: `const { data, loading } = usePageData('overview')`. `data` is null while the first answer is on its way.
 export function usePageData<P extends PageName>(_page: P): PageData<Pages[P]> {

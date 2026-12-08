@@ -8,7 +8,7 @@ import { TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useFilters } from '@/composables/useFilters'
 import { copy } from '@/copy'
-import PulseMark from './PulseMark.vue'
+import GlanceMark from './GlanceMark.vue'
 
 const props = defineProps<{
   home: string
@@ -73,7 +73,7 @@ const pill = 'h-auto min-w-0 rounded-full border-line-2 bg-white py-1.5 pr-2.5 p
   <header class="sticky top-0 z-10 border-b border-line bg-white/92 backdrop-blur-sm">
     <div class="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-9 gap-y-1 px-4 sm:px-8 md:h-[60px] md:flex-nowrap">
       <div class="flex h-[52px] items-center md:h-full">
-        <PulseMark :home="home" />
+        <GlanceMark :home="home" />
       </div>
 
       <!-- the tabs are links (shareable, new tab works) that the Tabs root in AppShell marks as the selected page -->

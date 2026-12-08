@@ -1,4 +1,4 @@
-// The API contract, shared with the Ruby payload classes (lib/pulse/*): the same keys, snake_case.
+// The API contract, shared with the Ruby payload classes (lib/glance/*): the same keys, snake_case.
 // All dates are ISO YYYY-MM-DD in the viewer's time zone; times are ISO 8601 UTC.
 // Additions to the plan's contract: `projects[].identifier`, the value the `project` query parameter takes;
 // `security.tracker_id` and `security.tracker_name`, to put the Security task facts under its row; `meta.cache_minutes`;
