@@ -61,18 +61,21 @@ class TeamApiTest < Redmine::IntegrationTest
 
   def test_role_first_match
     @world.devs.users << @world.devops # in ops and in devs: the first role in the settings' order wins
-    roles = Pulse::Roles.new(Pulse::Settings.current)
+    tickets(@world.devops, 3)
+    tickets(@world.dev, 3)
+    tickets(@world.lead, 3)
+    tickets(@world.outsider, 3) # in no group
+    login
+    body = team
 
-    assert_equal 'ops', roles.role_of(@world.devops.id)
-    assert_equal 'devs', roles.role_of(@world.dev.id)
-    assert_equal 'leads', roles.role_of(@world.lead.id)
-    assert_equal 'other', roles.role_of(@world.outsider.id)
-    assert_equal 'Developers', roles.label('devs')
-    assert_equal 'Other', roles.label('other')
-    assert_equal [@world.devops.id], roles.user_ids('ops')
-    assert_equal [@world.dev.id], roles.user_ids('devs')
-    assert_includes roles.user_ids('other'), @world.outsider.id
-    assert_not_includes roles.user_ids('other'), @world.devops.id
+    assert_equal 'ops', person(body, @world.devops)['role']
+    assert_equal 'devs', person(body, @world.dev)['role']
+    assert_equal 'leads', person(body, @world.lead)['role']
+    assert_equal 'other', person(body, @world.outsider)['role']
+    assert_equal [1, 1, 1, 1], %w[ops devs leads other].map { |key| row(body, key)['people'] }
+    assert_equal [3, 3, 3, 3], %w[ops devs leads other].map { |key| row(body, key)['total']['n'] }
+    assert_equal 'Developers', row(body, 'devs')['label']
+    assert_equal 'Other', row(body, 'other')['label']
   end
 
   def test_roles_are_listed_by_position_with_other_last
@@ -114,15 +117,53 @@ class TeamApiTest < Redmine::IntegrationTest
   end
 
   def test_people_in_no_role_group_are_other_and_counted_as_unmapped
+    tickets(@world.own_only, 2, status: @world.in_review)
+    tickets(@world.outsider, 1, status: @world.feedback)
+    tickets(@world.outsider, 1, status: @world.released, closed_on: @now) # closed: not an open ticket
+    tickets(@world.dev, 4) # in a mapped group
+    User.create!(login: 'idle', firstname: 'Idle', lastname: 'Pulse', mail: 'idle@example.test') # no ticket
     login
     body = team
-    roles = Pulse::Roles.new(Pulse::Settings.current)
-    grouped = [@world.dev, @world.tester, @world.devops, @world.support, @world.pm, @world.lead].map(&:id)
-    expected = User.active.where.not(id: grouped).count
 
-    assert_equal expected, body['unmapped']
-    assert_equal expected, row(body, 'other')['people']
-    assert_equal expected, roles.user_ids('other').size
+    assert_equal 2, body['unmapped']
+    assert_equal 2, row(body, 'other')['people']
+    assert_equal 3, row(body, 'other')['total']['n']
+    assert_equal 1, row(body, 'devs')['people']
+  end
+
+  def test_unmapped_only_counts_people_with_tickets_the_viewer_can_open
+    tickets(@world.own_only, 1, project: @world.api)
+    tickets(@world.outsider, 1)
+    @world.api.update!(inherit_members: false) # api is now closed to the developer
+    login(@world.dev)
+
+    assert_equal 1, team['unmapped']
+
+    reset!
+    log_user('admin', 'admin')
+
+    assert_equal 2, team['unmapped']
+  end
+
+  def test_locked_people_with_open_tickets_count
+    locked = User.create!(login: 'gone', firstname: 'Gone', lastname: 'Pulse', mail: 'gone@example.test',
+                          status: Principal::STATUS_LOCKED)
+    @world.devs.users << locked
+    stray = User.create!(login: 'stray', firstname: 'Stray', lastname: 'Pulse', mail: 'stray@example.test',
+                         status: Principal::STATUS_LOCKED)
+    tickets(locked, 3)
+    tickets(stray, 1)
+    tickets(@world.dev, 3)
+    login
+    body = team
+
+    assert_equal [@world.dev.id, locked.id].sort, body['people'].map { |p| p['id'] }.sort
+    assert_equal 'devs', person(body, locked)['role']
+    assert_equal 6, row(body, 'devs')['total']['n']
+    assert_equal 1, row(body, 'devs')['people'], 'a role counts its active group members'
+    assert_equal 1, row(body, 'other')['total']['n']
+    assert_equal 1, row(body, 'other')['people']
+    assert_equal 1, body['unmapped']
   end
 
   def test_finished_credits_assignee_at_done
@@ -138,43 +179,76 @@ class TeamApiTest < Redmine::IntegrationTest
 
     assert_equal 1, row(body, 'devs')['finished']
     assert_equal 0, row(body, 'pms')['finished']
-    assert_equal({ a.id => 1 }, Pulse::History.new(Pulse::Scope.new(user: @world.lead)).finished)
+    assert_equal 1, body['roles'].sum { |r| r['finished'] }
   end
 
   def test_finished_rules
-    history = -> { Pulse::History.new(Pulse::Scope.new(user: @world.lead)).finished }
+    everyone = [@world.dev, @world.tester, @world.devops, @world.support, @world.pm, @world.lead]
+    everyone.each { |user| tickets(user, 1, status: @world.new) } # each is a person (team_min_open 1)
+    @world.configure!('team_min_open' => 1)
     # reassigned before it was Done: the assignee then
-    early = tickets(@world.dev, 1, status: @world.in_progress).first
+    early = tickets(@world.dev, 1).first
     change(early, at: @now - 3.hours, assigned_to: @world.tester)
     change(early, at: @now - 2.hours, status: @world.done)
     # the same journal sets the assignee and the status: the new assignee
-    same = tickets(@world.dev, 1, status: @world.in_progress).first
+    same = tickets(@world.dev, 1).first
     change(same, at: @now - 2.hours, status: @world.done, assigned_to: @world.pm)
     # first such move wins, later ones do not count it twice
-    twice = tickets(@world.devops, 1, status: @world.in_progress).first
+    twice = tickets(@world.devops, 1).first
     change(twice, at: @now - 5.hours, status: @world.done)
     change(twice, at: @now - 4.hours, status: @world.in_progress)
     change(twice, at: @now - 3.hours, status: @world.released, assigned_to: @world.lead)
     # no assignee change at all: the current assignee; finished before the period: nobody
-    plain = tickets(@world.support, 1, status: @world.in_progress).first
+    plain = tickets(@world.support, 1).first
     change(plain, at: @now - 1.hour, status: @world.closed)
-    old = tickets(@world.dev, 1, status: @world.in_progress).first
+    old = tickets(@world.dev, 1).first
     change(old, at: @now - 10.days, status: @world.done)
     # an unassigned ticket credits nobody
     free = @world.ticket(status: @world.in_progress)
     change(free, at: @now - 1.hour, status: @world.done)
+    login
+    week = team
+    month = team('days' => '30')
+    finished = ->(body) { everyone.map { |user| person(body, user)['finished']['n'] } }
 
-    assert_equal({ @world.tester.id => 1, @world.pm.id => 1, @world.devops.id => 1, @world.support.id => 1 }, history.call)
-    assert_equal 1, Pulse::History.new(Pulse::Scope.new(user: @world.lead, days: 30)).finished[@world.dev.id]
+    assert_equal [0, 1, 1, 1, 1, 0], finished.call(week)
+    assert_equal [1, 1, 1, 1, 1, 0], finished.call(month)
+    assert_equal 4, week['roles'].sum { |r| r['finished'] }
+    assert_equal 5, month['roles'].sum { |r| r['finished'] }
+  end
+
+  # Timestamps can be whole seconds: a journal made after the finishing one in the same second is later.
+  def test_finished_credit_with_journals_in_the_same_second
+    [@world.dev, @world.tester, @world.pm, @world.devops].each { |user| tickets(user, 1, status: @world.new) }
+    @world.configure!('team_min_open' => 1)
+    at = @now - 1.hour
+    # an automated Done, then a hand-off to the release owner in the same second: the first assignee
+    handed = tickets(@world.dev, 1).first
+    change(handed, at: at, status: @world.done)
+    change(handed, at: at, assigned_to: @world.pm)
+    # two finishing journals in the same second (Done, then Released with a hand-off): the first, by id
+    both = tickets(@world.tester, 1).first
+    change(both, at: at, status: @world.done)
+    change(both, at: at, status: @world.released, assigned_to: @world.devops)
+    login
+    body = team
+
+    assert_equal [1, 1, 0, 0], [@world.dev, @world.tester, @world.pm, @world.devops].map { |user| person(body, user)['finished']['n'] }
+    assert_equal 2, body['roles'].sum { |r| r['finished'] }
   end
 
   def test_finished_only_counts_tickets_the_viewer_can_open
     hidden = tickets(@world.tester, 1, status: @world.in_progress, project: @world.api).first
     change(hidden, at: @now - 1.hour, status: @world.done)
     @world.api.update!(inherit_members: false)
+    login(@world.dev)
 
-    assert_equal({ @world.tester.id => 1 }, Pulse::History.new(Pulse::Scope.new(user: User.find_by(login: 'admin'))).finished)
-    assert_equal({}, Pulse::History.new(Pulse::Scope.new(user: @world.dev)).finished)
+    assert_equal 0, row(team, 'qa')['finished']
+
+    reset!
+    log_user('admin', 'admin')
+
+    assert_equal 1, row(team, 'qa')['finished']
   end
 
   def test_people_threshold

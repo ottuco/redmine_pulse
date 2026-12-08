@@ -22,11 +22,17 @@ module Pulse
       @settings.roles.find { |role| role[:key] == key }&.fetch(:label) || key
     end
 
-    # The active users whose role it is. For 'other': the active users in none of the mapped groups.
-    def user_ids(key)
-      return User.active.where.not(id: members.keys).pluck(:id).sort if key == OTHER
-
-      members.select { |_id, (role, active)| role == key && active }.keys.sort
+    # The users of a mapped role (those in its groups, the first role winning); with `active: true` only the
+    # active ones. `among` narrows to those ids. For 'other' (no group to list): those of `among` that are in
+    # no mapped group, and nothing without `among`.
+    def user_ids(key, among: nil, active: false)
+      ids = if key == OTHER
+              Array(among).reject { |id| members.key?(id) }
+            else
+              found = members.select { |_id, (role, is_active)| role == key && (is_active || !active) }.keys
+              among ? found & among : found
+            end
+      ids.sort
     end
 
     # Role keys in the order they are shown: by `position` (ties keep the settings' order), 'other' last.

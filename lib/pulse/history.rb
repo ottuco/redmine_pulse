@@ -33,16 +33,17 @@ module Pulse
 
     # Tickets that reached Done, Released or Closed in the period (not Rejected), credited to whoever was the
     # assignee when they first did: { user id => count }. A ticket counts once, at its first such move in the
-    # period. The assignee at that move is the latest assignee change at or before it (the same journal
-    # included); with none before it, the old value of the first change after it; with no change at all, the
-    # current assignee. Unassigned tickets credit nobody.
+    # period (journals are ordered by time, then id: timestamps may be whole seconds). The assignee at that
+    # move is the latest assignee change at or before it (the same journal included, a later journal of the
+    # same second not); with none before it, the old value of the first change after it; with no change at
+    # all, the current assignee. Unassigned tickets credit nobody.
     def finished
       moved = first_finished_moves
       return {} if moved.empty?
 
       changes = assignee_changes(moved.keys)
-      moved.each_with_object(Hash.new(0)) do |(issue_id, (at, current)), credits|
-        user_id = assignee_at(changes[issue_id], at, current)
+      moved.each_with_object(Hash.new(0)) do |(issue_id, (at, journal_id, current)), credits|
+        user_id = assignee_at(changes[issue_id], [at, journal_id], current)
         credits[user_id] += 1 if user_id
       end
     end
@@ -82,14 +83,15 @@ module Pulse
              .where(journal_details: { property: 'attr', prop_key: 'status_id' })
     end
 
-    # { issue id => [time of its first finished move in the period, its current assignee id] }
+    # { issue id => [time and id of its first finished move in the period, its current assignee id] }
     def first_finished_moves
       ids = @scope.settings.finished_status_ids.map(&:to_s)
       return {} if ids.empty?
 
-      rows = moves.where(journal_details: { value: ids }).pluck('issues.id', 'journals.created_on', 'issues.assigned_to_id')
-      rows.each_with_object({}) do |(id, at, assigned), earliest|
-        earliest[id] = [at, assigned] if earliest[id].nil? || at < earliest[id].first
+      rows = moves.where(journal_details: { value: ids })
+                  .pluck('issues.id', 'journals.created_on', 'journals.id', 'issues.assigned_to_id')
+      rows.each_with_object({}) do |(id, at, journal_id, assigned), earliest|
+        earliest[id] = [at, journal_id, assigned] if earliest[id].nil? || ([at, journal_id] <=> earliest[id].first(2)).negative?
       end
     end
 
@@ -107,10 +109,10 @@ module Pulse
       end
     end
 
-    def assignee_at(changes, at, current)
+    def assignee_at(changes, finished_at, current)
       return current if changes.blank?
 
-      before = changes.select { |(time, *)| time <= at }.last
+      before = changes.select { |(time, journal_id, *)| ([time, journal_id] <=> finished_at) <= 0 }.last
       before ? before[3] : changes.first[2]
     end
 

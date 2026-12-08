@@ -24,19 +24,20 @@ module Pulse
       @roles ||= @role_map.display_order.map { |key| role_row(key) }
     end
 
-    # People (users, not groups) with at least `team_min_open` open tickets, the most worked on first.
+    # People (users, not groups, locked ones too) with at least `team_min_open` open tickets, the most worked
+    # on first.
     def people
       @people ||= begin
         busy = open_counts.select { |_id, counts| counts.values.sum >= @settings.team_min_open }.keys
-        User.active.where(id: busy).map { |user| person(user) }.sort_by do |row|
+        User.where(id: busy).map { |user| person(user) }.sort_by do |row|
           [-row[:counts][:working], -row[:counts].values.sum, row[:name]]
         end
       end
     end
 
-    # How many active people are in no role group.
+    # How many people in no role group hold an open ticket the viewer can see.
     def unmapped
-      member_ids(Roles::OTHER).size
+      unmapped_ids.size
     end
 
     private
@@ -75,17 +76,34 @@ module Pulse
       @finished_counts ||= History.new(@scope).finished
     end
 
-    def member_ids(key)
-      (@member_ids ||= {})[key] ||= @role_map.user_ids(key)
+    # The users (any status, not groups) holding an open ticket or credited with a finished one.
+    def known_ids
+      @known_ids ||= User.where(id: open_counts.keys | finished_counts.keys).pluck(:id)
+    end
+
+    # Users in no role group holding an open ticket: the Other role's people.
+    def unmapped_ids
+      @unmapped_ids ||= @role_map.user_ids(Roles::OTHER, among: known_ids.select { |id| open_counts.key?(id) })
+    end
+
+    # Everyone whose numbers belong to the role: all the users of a mapped role (locked ones too), for Other
+    # those in no role group with an open or finished ticket.
+    def role_ids(key)
+      key == Roles::OTHER ? @role_map.user_ids(key, among: known_ids) : @role_map.user_ids(key)
+    end
+
+    # A mapped role's people are its active group members; Other's are those holding an open ticket.
+    def people_in(key)
+      key == Roles::OTHER ? unmapped_ids.size : @role_map.user_ids(key, active: true).size
     end
 
     def role_row(key)
-      ids = member_ids(key)
+      ids = role_ids(key)
       counts = BUCKETS.to_h { |bucket| [bucket, ids.sum { |id| open_counts.dig(id, bucket) || 0 }] }
-      # people in no role group are many and mostly idle: their link lists only those with an open ticket
-      listed = key == Roles::OTHER ? ids.select { |id| open_counts.key?(id) } : ids
+      # a role's link lists its people one by one; only the ones with an open ticket can be in the list
+      listed = key == Roles::OTHER ? unmapped_ids : ids
       {
-        key: key, label: @role_map.label(key), people: ids.size, counts: counts,
+        key: key, label: @role_map.label(key), people: people_in(key), counts: counts,
         total: filter('assigned_to_id' => ['=', listed], 'status_id' => ['o']).num(counts.values.sum),
         finished: ids.sum { |id| finished_counts.fetch(id, 0) },
         stale_30d: ids.sum { |id| stale_counts.fetch(id, 0) }
