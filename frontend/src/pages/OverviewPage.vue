@@ -16,7 +16,7 @@ import { fmt, percent } from '@/lib/format'
 
 const { data } = usePageData('overview')
 const filters = useFilters()
-const o = computed(() => copy.overview)
+const o = copy.overview
 
 // What the bars draw, left to right. Hold is drawn inside Not started (one grey); anything else is only counted.
 const ORDER: Part[] = ['working', 'waiting', 'done', 'new']
@@ -33,20 +33,21 @@ const gauges = computed<Gauge[]>(() => {
   const started = percent(g.security_started, g.security_open)
   const list: Gauge[] = [
     {
-      id: 'closing', value: closing, max: 200, mark: 100, label: `${closing}%`, title: o.value.gauges.closing.title,
-      text: o.value.gauges.closing.text(fmt(g.closed), fmt(g.opened)), tip: o.value.gauges.closing.tip(days.value),
+      id: 'closing', value: closing, max: 200, mark: 100, label: `${closing}%`, title: o.gauges.closing.title,
+      text: o.gauges.closing.text(fmt(g.closed), fmt(g.opened)), tip: o.gauges.closing.tip(days.value),
     },
     {
-      id: 'fresh', value: fresh, max: 100, mark: undefined, label: `${fresh}%`, title: o.value.gauges.fresh.title,
-      text: o.value.gauges.fresh.text(fmt(g.fresh), fmt(g.open)), tip: o.value.gauges.fresh.tip,
+      id: 'fresh', value: fresh, max: 100, mark: undefined, label: `${fresh}%`, title: o.gauges.fresh.title,
+      text: o.gauges.fresh.text(fmt(g.fresh), fmt(g.open)), tip: o.gauges.fresh.tip,
     },
   ]
   // no Security tracker in the settings: no Security gauge
   if (data.value?.security) {
+    const tracker = data.value.security.tracker_name ?? o.gauges.security.tracker
     list.push({
-      id: 'security', value: started, max: 100, mark: undefined, label: `${started}%`, title: o.value.gauges.security.title,
-      text: o.value.gauges.security.text(fmt(g.security_open - g.security_started), fmt(g.security_open), fmt(g.security_new_urgent)),
-      tip: o.value.gauges.security.tip,
+      id: 'security', value: started, max: 100, mark: undefined, label: `${started}%`, title: o.gauges.security.title,
+      text: o.gauges.security.text(tracker, fmt(g.security_open - g.security_started), fmt(g.security_open), fmt(g.security_new_urgent)),
+      tip: o.gauges.security.tip(tracker),
     })
   }
   // the Initiatives gauge is for viewers who can open the Initiatives project
@@ -54,8 +55,8 @@ const gauges = computed<Gauge[]>(() => {
     const ratio = percent(g.initiatives_on_time, g.initiatives_active)
     list.push({
       id: 'initiatives', value: ratio, max: 100, mark: undefined, label: `${g.initiatives_on_time}/${g.initiatives_active}`,
-      title: o.value.gauges.initiatives.title, text: o.value.gauges.initiatives.text(g.initiatives_active - g.initiatives_on_time),
-      tip: o.value.gauges.initiatives.tip,
+      title: o.gauges.initiatives.title, text: o.gauges.initiatives.text(g.initiatives_late ?? 0, g.initiatives_no_target ?? 0),
+      tip: o.gauges.initiatives.tip,
     })
   }
   return list
@@ -73,7 +74,7 @@ const securityInRows = computed(() => trackerRows.value.some((r) => r.note))
 
 const roleRows = computed<BarRow[]>(() =>
   (data.value?.roles ?? []).map((r) => ({
-    key: r.key, label: r.label, sublabel: o.value.roleSub(r.people, r.finished.n), counts: r.counts, total: r.total,
+    key: r.key, label: r.label, sublabel: o.roleSub(r.people, r.finished.n), counts: r.counts, total: r.total,
     to: { path: '/team', query: filters.query({ role: r.key }) },
   })),
 )

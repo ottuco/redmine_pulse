@@ -4,7 +4,8 @@ import { copy } from '@/copy'
 import { shortDate, span } from '@/lib/format'
 
 // The target date, and for an active initiative how far it is: "6 weeks late" in red, or "in 4 weeks". `lateDays` is
-// days past the target (negative: still ahead); null for an initiative that is not active, which shows the date only.
+// days past the target (negative: still ahead); null when there is no target or the status is a closed one, which
+// shows the date only.
 const props = defineProps<{ target: string | null; lateDays: number | null }>()
 const date = computed(() => (props.target ? shortDate(props.target) : ''))
 </script>

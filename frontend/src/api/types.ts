@@ -27,7 +27,8 @@ export interface Overview {
   working: Num; waiting: Num; waiting_stale: Num; hold: Num; opened: Num; closed: Num
   gauges: { closed: number; opened: number; fresh: number; open: number
             security_started: number; security_open: number; security_new_urgent: number
-            initiatives_on_time: number | null; initiatives_active: number | null }
+            initiatives_on_time: number | null; initiatives_active: number | null
+            initiatives_late: number | null; initiatives_no_target: number | null }   // active initiatives: past the target / with none
   weeks: { start: string; opened: number; closed: number; partial: boolean }[]   // 8, oldest first
   trackers: { id: number | null; name: string; counts: Counts; total: Num }[]     // top 7 + "Other N" (id null)
   security: { tracker_id: number; tracker_name: string | null; open: Num; never_started: Num; urgent: Num; oldest_days: number | null; closed: number } | null

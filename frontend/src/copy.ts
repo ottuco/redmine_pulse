@@ -87,12 +87,16 @@ export const copy = {
       },
       security: {
         title: 'Security started',
-        text: (never: string, open: string, urgent: string) => `${never} of ${open} security tasks not started, ${urgent} of them urgent.`,
-        tip: 'Open Security Tasks past New',
+        // `tracker` is the name of the Security tracker in Redmine
+        text: (tracker: string, never: string, open: string, urgent: string) => `${tracker}: ${never} of ${open} not started, ${urgent} of them urgent.`,
+        tip: (tracker: string) => `Open ${tracker} tickets that have been started`,
+        tracker: 'Security',
       },
       initiatives: {
         title: 'Initiatives on time',
-        text: (late: number) => `${late} active ${late === 1 ? 'initiative is' : 'initiatives are'} past ${late === 1 ? 'its' : 'their'} target date.`,
+        text: (late: number, noTarget: number) =>
+          `${late} active ${late === 1 ? 'initiative is' : 'initiatives are'} past ${late === 1 ? 'its' : 'their'} target date.` +
+          (noTarget > 0 ? ` ${noTarget} ${noTarget === 1 ? 'has' : 'have'} no target date.` : ''),
         tip: 'Active initiatives with a target date still ahead',
       },
     },
@@ -109,7 +113,6 @@ export const copy = {
     byTeam: 'By team',
     people: 'People',
     noTickets: 'No tickets',
-    none: 'None',
     roleSub: (people: number, finished: number) => `${people} ${people === 1 ? 'person' : 'people'}, ${finished} finished`,
     security: {
       never: 'never started',

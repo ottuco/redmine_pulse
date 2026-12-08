@@ -32,11 +32,9 @@ function isJson(res: Response): boolean {
 export function createClient(
   api: string,
   paths: Paths,
-  // a seam for the tests of the page's own address: where to send someone who must log in again
-  goTo: (url: string) => void = (url) => { window.location.assign(url) },
 ): Client {
   function login(): never {
-    goTo(`${paths.root}/login?back_url=${encodeURIComponent(window.location.href)}`)
+    window.location.assign(`${paths.root}/login?back_url=${encodeURIComponent(window.location.href)}`)
     throw new ApiError('login')
   }
 

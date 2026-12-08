@@ -18,7 +18,7 @@ export const OVERVIEW = {
     ] as Stage[],
     waiting: 18, waitingStale: 6, hold: 5, opened: 99, closed: 25,
     gauges: { closed: 25, opened: 99, open: 1317, fresh: 550, security_started: 4, security_open: 10, security_new_urgent: 4,
-              initiatives_on_time: 3, initiatives_active: 5 },
+              initiatives_on_time: 3, initiatives_active: 5, initiatives_late: 2, initiatives_no_target: 0 },
     // top 7 trackers, then the rest in one row
     trackers: [['Task', 427], ['Bug', 295], ['Feature request', 101], ['Story', 100], ['Improvement', 99], ['Support request', 99],
                ['Epic', 93], ['Other 2 trackers', 103]] as [string, number][],

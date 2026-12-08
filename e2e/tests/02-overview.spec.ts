@@ -136,8 +136,8 @@ test('overview: the four gauges show the seeded values', async ({ as }) => {
   const gauges = page.getByTestId('gauges');
   await expect(gauges).toContainText(`${g.closed} closed for ${g.opened} opened`);
   await expect(gauges).toContainText(`${fmt(g.fresh)} of ${fmt(g.open)} open tickets changed in the last 30 days`);
-  await expect(gauges).toContainText(`6 of ${g.security_open} security tasks not started, ${g.security_new_urgent} of them urgent`);
-  await expect(gauges).toContainText(`${g.initiatives_active! - g.initiatives_on_time!} active initiatives are past their target date`);
+  await expect(gauges).toContainText(`Security task: 6 of ${g.security_open} not started, ${g.security_new_urgent} of them urgent`);
+  await expect(gauges).toContainText(`${g.initiatives_late} active initiatives are past their target date`);
 
   // the ring is drawn by the chart library (an arc for the track and one for the value)
   await expect(page.getByTestId('gauge-closing').locator('svg path').first()).toBeVisible();
@@ -146,6 +146,23 @@ test('overview: the four gauges show the seeded values', async ({ as }) => {
   const ring = page.getByRole('img', { name: /^Closing pace/ });
   await ring.focus();
   await expect(page.getByRole('tooltip')).toContainText('Closed ÷ opened, last 7 days. The tick marks 100%.');
+});
+
+test('overview: the initiatives gauge names the initiatives with no target date only when there are some', async ({ as }) => {
+  const page = await as('teo');
+  await openOverview(page);
+  await expect(page.getByTestId('gauges')).not.toContainText('no target date');
+
+  const other = await as('teo');
+  await other.route('**/pulse/api/overview*', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.gauges.initiatives_late = 1;
+    body.gauges.initiatives_no_target = 2;
+    await route.fulfill({ response, json: body });
+  });
+  await openOverview(other);
+  await expect(other.getByTestId('gauges')).toContainText('1 active initiative is past its target date. 2 have no target date.');
 });
 
 test('overview: no Security gauge when no Security tracker is set up', async ({ as }) => {
