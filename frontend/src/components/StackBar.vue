@@ -11,15 +11,32 @@ import { fmt } from '@/lib/format'
 // 1.5 % of its row is too thin to see: it is not drawn (it stays in the tooltip, which lists every part with its
 // count). Plain HTML, not a chart: Unovis' stacked bar has no gap between the parts of a stack and no rounding of
 // each part, which is the look of these bars.
+//
+// `variant`: 'default' is 12 px with 4 px corners at the ends; 'thin' is 8 px with fully rounded ends (a row of a
+// table); 'tall' is 28 px with the count written inside every part that is wide enough (a panel).
 const props = defineProps<{
   counts: Counts
   order: readonly Part[]
   scale: number
   label?: string              // what the bar belongs to, for screen readers ("Task")
-  height?: number             // px, default 12
+  variant?: 'default' | 'thin' | 'tall'
+  height?: number             // px, overrides the variant's
 }>()
 
 const MIN_SHARE = 0.015
+const LABEL_SHARE = 0.08
+const LOOKS = {
+  default: { height: 12, track: 'rounded-sm', part: 'block min-w-0.5 first:rounded-l-[4px] last:rounded-r-[4px] first:last:rounded-[4px]' },
+  thin: { height: 8, track: 'rounded-full', part: 'block min-w-[3px] first:rounded-l-full last:rounded-r-full first:last:rounded-full' },
+  tall: {
+    height: 28,
+    track: 'rounded-sm',
+    part: 'flex min-w-0.5 items-center overflow-hidden pl-[7px] text-xs font-semibold first:rounded-l-[4px] last:rounded-r-[4px] first:last:rounded-[4px]',
+  },
+} as const
+
+const look = computed(() => LOOKS[props.variant ?? 'default'])
+const barHeight = computed(() => props.height ?? look.value.height)
 const drawn = computed(() => drawnTotal(props.counts, props.order))
 const parts = computed(() => segments(props.counts, props.order).filter((s) => s.n / drawn.value >= MIN_SHARE))
 // the bar's share of the track; a bar with anything in it is never thinner than 1.5 %
@@ -30,6 +47,9 @@ const lines = computed(() =>
 const summary = computed(() =>
   [props.label, lines.value.map((l) => `${copy.buckets[l.part]} ${fmt(l.n)}`).join(', ') || copy.overview.noTickets].filter(Boolean).join(': '),
 )
+// the light grey part takes dark ink, the others white
+const textOn = (part: Part) => (part === 'new' || part === 'hold' ? 'var(--ink)' : '#fff')
+const showCount = (n: number) => props.variant === 'tall' && n / drawn.value >= LABEL_SHARE
 </script>
 
 <template>
@@ -42,17 +62,19 @@ const summary = computed(() =>
           role="img"
           tabindex="0"
           :aria-label="summary"
-          class="flex gap-0.5 rounded-sm"
-          :style="{ width: `${width}%`, height: `${height ?? 12}px` }"
+          class="flex gap-0.5"
+          :class="look.track"
+          :style="{ width: `${width}%`, height: `${barHeight}px` }"
         >
           <i
             v-for="s in parts"
             :key="s.part"
-            class="block h-full min-w-0.5 first:rounded-l-[4px] last:rounded-r-[4px] first:last:rounded-[4px]"
-            :style="{ flex: s.n, background: PART_COLOR[s.part] }"
-          />
+            class="h-full not-italic"
+            :class="look.part"
+            :style="{ flex: s.n, background: PART_COLOR[s.part], color: textOn(s.part) }"
+          >{{ showCount(s.n) ? fmt(s.n) : '' }}</i>
         </div>
-        <div v-else data-testid="stack" role="img" tabindex="0" :aria-label="summary" class="rounded-sm border-b border-line-2" :style="{ height: `${height ?? 12}px` }" />
+        <div v-else data-testid="stack" role="img" tabindex="0" :aria-label="summary" class="rounded-sm border-b border-line-2" :style="{ height: `${barHeight}px` }" />
       </TooltipTrigger>
       <TooltipContent side="top" align="start">
         <span class="block leading-snug">
