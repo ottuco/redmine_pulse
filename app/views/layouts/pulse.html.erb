@@ -9,7 +9,7 @@
 </head>
 <body>
   <%= content_tag :div, '', id: 'pulse', data: {
-        config: { api: '/pulse/api', orbit: home_url, viewer: { id: User.current.id, name: User.current.name } }
+        config: { api: "#{Redmine::Utils.relative_url_root}/pulse/api", home: home_url, viewer: { id: User.current.id, name: User.current.name } }
       } %>
 </body>
 </html>

@@ -19,13 +19,13 @@ class PulsePageTest < Redmine::IntegrationTest
     assert_select '#top-menu', 0
   end
 
-  def test_shell_config_names_the_api_the_orbit_and_the_viewer
+  def test_shell_config_names_the_api_the_home_and_the_viewer
     log_user('jsmith', 'jsmith')
     get '/pulse'
 
     config = JSON.parse(css_select('div#pulse').first['data-config'])
     assert_equal '/pulse/api', config['api']
-    assert_equal 'http://www.example.com/', config['orbit']
+    assert_equal 'http://www.example.com/', config['home']
     assert_equal({ 'id' => 2, 'name' => 'John Smith' }, config['viewer'])
   end
 

@@ -5,6 +5,7 @@ A Redmine plugin (id `pulse`, folder `plugins/pulse`) that adds a full-page "Pul
 ## Layout
 
 - `init.rb`: registration, version, settings defaults, top menu item.
+- `lib/pulse/settings.rb`: the settings defaults (one JSON string, `Pulse::Settings::DEFAULTS`).
 - `config/routes.rb`: the page route. `config/locales/en.yml`: server-side text.
 - `app/controllers/pulse_controller.rb`: the page shell. `app/views/layouts/pulse.html.erb`: its own layout (no Redmine chrome).
 - `assets/javascripts/pulse.js`, `assets/stylesheets/pulse.css`: the app and its look.
