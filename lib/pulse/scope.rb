@@ -26,6 +26,16 @@ module Pulse
       today - (days - 1)
     end
 
+    # "Last N days" the way Redmine reads it (today and the N - 1 days before), as a date filter's operator and values.
+    def period
+      ['>t-', [days - 1]]
+    end
+
+    # Ids of the statuses that are not closed, worked out once per request.
+    def open_status_ids
+      shared(:open_status_ids) { IssueStatus.where(is_closed: false).pluck(:id).to_set }
+    end
+
     # Start of the first day of the period, in UTC.
     def from_time
       day_start(from)

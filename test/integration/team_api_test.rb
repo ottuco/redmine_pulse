@@ -59,6 +59,15 @@ class TeamApiTest < Redmine::IntegrationTest
     hash.transform_keys(&:to_sym)
   end
 
+  # A number matches its list; when nobody can be in the list there is no link and the number is zero.
+  def assert_list(figure, user, message)
+    if figure['url']
+      assert_matches_list(num(figure), user, message)
+    else
+      assert_equal 0, figure['n'], message
+    end
+  end
+
   def test_role_first_match
     @world.devs.users << @world.devops # in ops and in devs: the first role in the settings' order wins
     tickets(@world.devops, 3)
@@ -138,7 +147,7 @@ class TeamApiTest < Redmine::IntegrationTest
     assert_equal body['roles'].sum { |r| r['people'] }, body['everyone']['people']
     rows.each do |r|
       %w[total working waiting stale_30d].each do |figure|
-        assert_matches_list(num(r[figure]), user, "#{r['key']} #{figure}")
+        assert_list(r[figure], user, "#{r['key']} #{figure}")
       end
       assert_equal false, r['finished']['exact']
       assert_equal true, (%w[total working waiting stale_30d].all? { |figure| r[figure]['exact'] })
@@ -151,6 +160,31 @@ class TeamApiTest < Redmine::IntegrationTest
     assert_includes body['everyone']['working']['url'], "v[assigned_to_id][]=#{@world.outsider.id}"
     assert_includes row(body, 'devs')['finished']['url'], "v[assigned_to_id][]=#{@world.dev.id}"
     assert_not_includes row(body, 'devs')['finished']['url'], "v[assigned_to_id][]=#{@world.tester.id}"
+  end
+
+  # A link names only the people who can be in its list (open tickets for the open-ticket links, a credited
+  # finished ticket for the finished one), so it stays short however many idle accounts a role has.
+  def test_role_links_name_only_the_people_with_tickets
+    idle = User.create!(login: 'idle', firstname: 'Idle', lastname: 'Pulse', mail: 'idle@example.test')
+    @world.devs.users << idle
+    tickets(@world.dev, 2, status: @world.in_progress)
+    tickets(@world.dev, 1, status: @world.feedback, updated_on: @now - 40.days)
+    change(tickets(@world.dev, 1).first, at: @now - 1.hour, status: @world.done)
+    user = login
+    body = team
+    devs = row(body, 'devs')
+
+    assert_equal 2, devs['people']
+    %w[total working waiting stale_30d finished].each do |figure|
+      assert_includes devs[figure]['url'], "v[assigned_to_id][]=#{@world.dev.id}", figure
+      assert_not_includes devs[figure]['url'], "v[assigned_to_id][]=#{idle.id}", figure
+      assert_includes body['everyone'][figure]['url'], "v[assigned_to_id][]=#{@world.dev.id}", figure
+      assert_not_includes body['everyone'][figure]['url'], "v[assigned_to_id][]=#{idle.id}", figure
+    end
+    %w[total working waiting stale_30d].each { |figure| assert_matches_list(num(devs[figure]), user, figure) }
+    # a role with nobody to list has a number and no link
+    assert_equal({ 'n' => 0, 'url' => nil, 'exact' => true }, row(body, 'qa')['total'])
+    assert_equal({ 'n' => 0, 'url' => nil, 'exact' => false }, row(body, 'qa')['finished'])
   end
 
   def test_people_in_no_role_group_are_other_and_counted_as_unmapped
@@ -451,7 +485,8 @@ class TeamApiTest < Redmine::IntegrationTest
     assert_equal 'api', body['meta']['project']['identifier']
   end
 
-  # One grouped query per figure, never one per person.
+  # One grouped query per figure, never one per person. Measured on the request (session, user and settings
+  # lookups included): 61 to 66 queries, 3 of them on issues.
   def test_team_runs_a_bounded_number_of_queries
     8.times do |i|
       user = User.create!(login: "extra#{i}", firstname: 'Extra', lastname: "Pulse#{i}", mail: "extra#{i}@example.test")
@@ -459,15 +494,15 @@ class TeamApiTest < Redmine::IntegrationTest
     end
     tickets(@world.dev, 3)
     change(tickets(@world.dev, 1).first, at: @now - 1.hour, status: @world.done)
-    scope = Pulse::Scope.new(user: @world.lead)
+    login
     queries = []
     callback = ->(*, payload) { queries << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached] }
     body = nil
-    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { body = Pulse::Team.new(scope).to_h }
+    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { body = team }
     on_issues = queries.grep(/FROM "issues"/)
 
-    assert_equal 9, body[:people].size
+    assert_equal 9, body['people'].size
     assert_operator on_issues.size, :<=, 3, on_issues.join("\n")
-    assert_operator queries.size, :<=, 50, queries.join("\n")
+    assert_operator queries.size, :<=, 73, queries.join("\n")
   end
 end

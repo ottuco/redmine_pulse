@@ -8,7 +8,7 @@ module Pulse
   # grouped queries: tickets per status (all, and the untouched ones), and per tracker (open, then per bucket).
   # Status changes and the weekly series come from History.
   class Overview
-    BUCKETS = Settings::BUCKETS.map(&:to_sym).freeze
+    BUCKETS = Settings::BUCKET_NAMES
     STALE_DAYS = Tallies::STALE_DAYS
     MAX_TRACKERS = 7
 
@@ -43,11 +43,6 @@ module Pulse
       Filter.new(@scope, filters)
     end
 
-    # "Last N days" the way Redmine reads it: today and the N - 1 days before.
-    def period
-      ['>t-', [@scope.days - 1]]
-    end
-
     def sum(counts, ids)
       ids.sum { |id| counts.fetch(id, 0) }
     end
@@ -64,7 +59,7 @@ module Pulse
     end
 
     def open_status_ids
-      @open_status_ids ||= IssueStatus.where(is_closed: false).pluck(:id)
+      @scope.open_status_ids
     end
 
     def bucket_num(bucket, counts, extra = {})
@@ -73,11 +68,11 @@ module Pulse
     end
 
     def opened
-      @opened ||= filter('created_on' => period).num
+      @opened ||= filter('created_on' => @scope.period).num
     end
 
     def closed
-      @closed ||= filter('closed_on' => period).num
+      @closed ||= filter('closed_on' => @scope.period).num
     end
 
     # One entry per configured stage, then Released, whose number is the moves into it in the period.
@@ -108,7 +103,9 @@ module Pulse
     end
 
     def released_stage(status_id, moved)
-      { label: I18n.t('pulse.overview.released'), kind: 'released', tag_new: false, now: filter('status_id' => ['=', [status_id]]).num(moved, exact: false),
+      # no list shows "moved into Released": the nearest is the Released tickets closed in the period
+      list = filter('status_id' => ['=', [status_id]], 'closed_on' => @scope.period)
+      { label: I18n.t('pulse.overview.released'), kind: 'released', tag_new: false, now: list.num(moved, exact: false),
         moved_in: nil, reopened: nil }
     end
 
@@ -119,13 +116,15 @@ module Pulse
         closed: closed[:n], opened: opened[:n], open: open, fresh: open - sum(stale_counts, open_status_ids),
         security_started: security[:open] - security[:new], security_open: security[:open],
         security_new_urgent: security[:urgent_new],
-        initiatives_on_time: initiatives&.first, initiatives_active: initiatives&.last
+        initiatives_active: initiatives&.fetch(:active), initiatives_on_time: initiatives&.fetch(:on_time),
+        initiatives_late: initiatives&.fetch(:late), initiatives_no_target: initiatives&.fetch(:no_target)
       }
     end
 
-    # [on time, active] initiatives, nil when the viewer cannot open the Initiatives project.
+    # The active initiatives by timing (see Initiatives#timing_counts), nil when the viewer cannot open the
+    # Initiatives project.
     def initiatives
-      @scope.shared(:initiative_counts) { Initiatives.new(@scope).on_time_counts }
+      @scope.shared(:initiative_counts) { Initiatives.new(@scope).timing_counts }
     end
 
     # Open tickets per tracker.
@@ -174,7 +173,7 @@ module Pulse
         never_started: filter(tracker.merge('status_id' => ['=', @settings.statuses_in(:new)])).num(counts[:new]),
         urgent: filter(urgent_filters(id)).num(counts[:urgent]),
         oldest_days: @history.oldest_open_days(id),
-        closed: filter(tracker.merge('closed_on' => period)).count
+        closed: filter(tracker.merge('closed_on' => @scope.period)).count
       }
     end
 

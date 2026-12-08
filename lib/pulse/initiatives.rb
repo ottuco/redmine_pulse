@@ -14,12 +14,9 @@ module Pulse
   # A fixed number of queries however many initiatives there are: the initiatives, their custom values, their
   # descendants grouped by initiative, status and project, and the journals (see History).
   class Initiatives
-    BUCKETS = (Settings::BUCKETS.map(&:to_sym) + [:other]).freeze
+    BUCKETS = Settings::BUCKETS_WITH_OTHER
     HEALTH = %w[healthy at_risk critical].freeze
     FIELDS = %w[stage next_stage health target impact owner].freeze
-    # an issue's descendants: the nested set, in any project
-    DESCENDANTS = 'INNER JOIN issues initiatives ON initiatives.root_id = issues.root_id ' \
-                  'AND initiatives.lft < issues.lft AND initiatives.rgt > issues.rgt'
 
     def initialize(scope)
       @scope = scope
@@ -34,16 +31,14 @@ module Pulse
         facts: facts(list) }
     end
 
-    # [on time, active]: the active initiatives (status in `initiative_active_status_ids`), and those whose
-    # target date is today or later (one with no target date is not on time). Nil when the viewer cannot open
-    # the Initiatives project.
-    def on_time_counts
+    # The active initiatives (status in `initiative_active_status_ids`) by timing, for the Overview gauge:
+    # { active:, on_time:, late:, no_target: }. Nil when the viewer cannot open the Initiatives project.
+    def timing_counts
       return unless open?
 
-      active = rows.select { |row| active?(row[:status_id]) }
-      targets = values(%w[target], active.map { |row| row[:id] })['target']
-      today = @scope.today
-      [active.count { |row| (date = date(targets[row[:id]])) && date >= today }, active.size]
+      counts = timings.values.tally
+      { active: timings.size, on_time: counts.fetch(:on_time, 0), late: counts.fetch(:late, 0),
+        no_target: counts.fetch(:no_target, 0) }
     end
 
     private
@@ -60,6 +55,28 @@ module Pulse
       @settings.initiative_active_status_ids.include?(status_id)
     end
 
+    # The one on-time rule, for the gauge and the facts alike: an active initiative is :on_time when its target
+    # date is today or later, :late when it is before today, :no_target when it has none. nil when not active.
+    def timing(status_id, target)
+      return unless active?(status_id)
+      return :no_target unless target
+
+      target < @scope.today ? :late : :on_time
+    end
+
+    # { initiative id => timing } for the active initiatives the viewer can open.
+    def timings
+      @timings ||= open? ? rows.each_with_object({}) do |row, found|
+        timing = timing(row[:status_id], date(field_values['target'][row[:id]]))
+        found[row[:id]] = timing if timing
+      end : {}
+    end
+
+    # { field name => { initiative id => value } } of every initiative, in one query.
+    def field_values
+      @field_values ||= values(FIELDS, rows.map { |row| row[:id] })
+    end
+
     # [{ id:, subject:, status_id: }] the initiatives the viewer can open, oldest first.
     def rows
       @rows ||= Issue.visible(@scope.user).where(project_id: @settings.initiatives_project_id).reorder(:id)
@@ -72,7 +89,7 @@ module Pulse
       updates = history.updates_for(ids)
       last = history.last_activity_for(ids)
       subs = descendants(ids)
-      values = values(FIELDS, ids)
+      values = field_values
       people = owners(values['owner'])
 
       rows.map do |row|
@@ -108,8 +125,8 @@ module Pulse
     end
 
     def facts(list)
-      late = list.select { |i| active?(i[:status][:id]) && i[:late_days]&.positive? }
-      { active: list.count { |i| active?(i[:status][:id]) }, late_active: late.size,
+      late = list.select { |i| timings[i[:id]] == :late }
+      { active: timings.size, late_active: late.size,
         late_healthy: late.count { |i| i[:health] == 'healthy' }, with_subs: list.count { |i| i[:subs][:total].positive? },
         total: list.size }
     end
@@ -128,7 +145,7 @@ module Pulse
     def descendants(ids)
       return {} if ids.empty?
 
-      grouped = Issue.visible(@scope.user).joins(DESCENDANTS).where('initiatives.id' => ids)
+      grouped = Issue.visible(@scope.user).joins(Family.join).where('initiatives.id' => ids)
                      .group('initiatives.id', 'issues.status_id', 'issues.project_id').count
       names = Project.where(id: grouped.keys.map(&:last).uniq).pluck(:id, :name).to_h
       grouped.group_by { |(id, _status, _project), _n| id }.transform_values do |entries|

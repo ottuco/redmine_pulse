@@ -7,7 +7,7 @@ module Pulse
   # Open tickets per person and status, and the untouched ones, are two grouped queries (Tallies); finished
   # tickets come from the history (History#finished). Nothing runs per person or per role.
   class Team
-    BUCKETS = (Settings::BUCKETS.map(&:to_sym) + [:other]).freeze
+    BUCKETS = Settings::BUCKETS_WITH_OTHER
 
     def initialize(scope)
       @scope = scope
@@ -20,13 +20,11 @@ module Pulse
     end
 
     # The same row over the union of every role's people (key 'everyone'): the Team page's totals when no role is
-    # chosen. Its numbers are the roles' sums and its links list all those people as assignees.
+    # chosen. Its numbers are the roles' sums and its links list the people with such tickets as assignees.
     def everyone
       @everyone ||= begin
-        keys = @role_map.display_order
-        ids = keys.flat_map { |key| role_ids(key) }.uniq
-        listed = keys.flat_map { |key| listed_ids(key) }.uniq
-        role_row('everyone', ids, listed, people: roles.sum { |row| row[:people] })
+        ids = @role_map.display_order.flat_map { |key| role_ids(key) }.uniq
+        role_row('everyone', ids, people: roles.sum { |row| row[:people] })
       end
     end
 
@@ -62,7 +60,7 @@ module Pulse
     end
 
     def open_status_ids
-      @open_status_ids ||= @scope.shared(:open_status_ids) { IssueStatus.where(is_closed: false).pluck(:id).to_set }
+      @scope.open_status_ids
     end
 
     # { user id => { bucket => open tickets } }, every user with an open ticket.
@@ -108,23 +106,21 @@ module Pulse
       key == Roles::OTHER ? unmapped_ids.size : @role_map.user_ids(key, active: true).size
     end
 
-    # The people a role's links list one by one: only the ones with an open ticket can be in a list, and for
-    # Other (which could be hundreds of idle accounts) only those are named.
-    def listed_ids(key)
-      key == Roles::OTHER ? unmapped_ids : role_ids(key)
-    end
-
-    def role_row(key, ids = role_ids(key), listed = listed_ids(key), people: people_in(key))
+    def role_row(key, ids = role_ids(key), people: people_in(key))
       counts = BUCKETS.to_h { |bucket| [bucket, ids.sum { |id| open_counts.dig(id, bucket) || 0 }] }
-      mine = { 'assigned_to_id' => ['=', listed] }
+      # A link names only the people who can be in its list, so it stays short however many accounts the role
+      # has: those with an open ticket for the open-ticket links, those credited with a finished one for the
+      # finished link (the numbers do not change, people with none add nothing).
+      mine = { 'assigned_to_id' => ['=', ids.select { |id| open_counts.key?(id) }] }
+      credited = ids.select { |id| finished_counts.key?(id) }
       {
         key: key, label: key == 'everyone' ? I18n.t('pulse.roles.everyone') : @role_map.label(key), people: people, counts: counts,
         total: filter(mine.merge('status_id' => ['o'])).num(counts.values.sum),
         working: bucket_num(mine, :working, counts),
         waiting: bucket_num(mine, :waiting, counts),
         # as a person's: the nearest list is the tickets in those statuses touched in the period
-        finished: filter('assigned_to_id' => ['=', ids], 'status_id' => ['=', @settings.finished_status_ids],
-                         'updated_on' => ['>t-', [@scope.days - 1]]).num(ids.sum { |id| finished_counts.fetch(id, 0) }, exact: false),
+        finished: filter('assigned_to_id' => ['=', credited], 'status_id' => ['=', @settings.finished_status_ids],
+                         'updated_on' => @scope.period).num(ids.sum { |id| finished_counts.fetch(id, 0) }, exact: false),
         stale_30d: filter(mine.merge('status_id' => ['o'], 'updated_on' => ['<t-', [Tallies::STALE_DAYS]]))
           .num(ids.sum { |id| stale_counts.fetch(id, 0) })
       }
@@ -139,7 +135,7 @@ module Pulse
         waiting: bucket_num(mine, :waiting, counts),
         # no list shows "finished": the nearest is the person's tickets in those statuses touched in the period
         finished: filter(mine.merge('status_id' => ['=', @settings.finished_status_ids],
-                                    'updated_on' => ['>t-', [@scope.days - 1]])).num(finished_counts.fetch(user.id, 0), exact: false),
+                                    'updated_on' => @scope.period)).num(finished_counts.fetch(user.id, 0), exact: false),
         stale_30d: filter(mine.merge('status_id' => ['o'], 'updated_on' => ['<t-', [Tallies::STALE_DAYS]]))
           .num(stale_counts.fetch(user.id, 0))
       }

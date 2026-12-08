@@ -23,6 +23,7 @@ en:
       missing: "%{key}: %{kind} %{id} not found"
       invalid_id: "%{key}: %{value} is not an id"
       invalid_bucket: "buckets: status %{id} has an unknown bucket %{bucket}"
+      reserved_role: "roles: the key %{key} is reserved for the page and was skipped"
       invalid_entry: "%{key}: an entry is not valid and was skipped"
       kind:
         project: project

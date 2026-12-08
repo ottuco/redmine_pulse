@@ -81,20 +81,31 @@ class ScopeTest < Redmine::IntegrationTest
     assert_equal 'api', body['meta']['project']['identifier']
   end
 
+  # Tickets of the Initiatives project are not the Overview's: they are left out of every number, and a
+  # sub-project is its own scope.
   def test_scope_excludes_initiatives_project
-    scope = Pulse::Scope.new(user: @world.lead)
+    log_user(@world.lead.login, PulseWorld::PASSWORD)
+    @world.ticket(project: @world.eng, status: @world.in_progress)
+    @world.ticket(project: @world.api, status: @world.in_progress)
+    @world.ticket(project: @world.web, status: @world.in_progress)
+    @world.ticket(project: @world.initiatives, tracker: @world.initiative, status: @world.in_progress)
 
-    assert_equal [@world.eng.id, @world.api.id, @world.web.id].sort, scope.project_ids.sort
-    assert_not_includes scope.project_ids, @world.initiatives.id
-    assert_equal [@world.api.id], Pulse::Scope.new(user: @world.lead, project_identifier: 'api').project_ids
+    assert_equal 3, overview['gauges']['open']
+    assert_equal 1, overview('project' => 'api')['gauges']['open']
+    assert_equal 1, overview('project' => 'web')['gauges']['open']
   end
 
   def test_scope_skips_archived_projects
-    archived = Project.create!(name: 'Old', identifier: 'old', parent: @world.eng, tracker_ids: [@world.task.id])
-    archived.archive
-
-    assert_not_includes Pulse::Scope.new(user: @world.lead).project_ids, archived.id
+    archived = Project.create!(name: 'Old', identifier: 'old', parent: @world.eng, tracker_ids: [@world.task.id],
+                               enabled_module_names: %w[issue_tracking], inherit_members: true)
+    @world.ticket(project: archived, status: @world.in_progress)
+    @world.ticket(status: @world.in_progress)
+    archived.reload.archive
     log_user('admin', 'admin')
+
+    body = overview
+    assert_equal 1, body['gauges']['open']
+    assert_equal ['eng', 'api', 'web'], body['meta']['projects'].map { |p| p['identifier'] }
     overview('project' => 'old')
     assert_response :not_found
   end
@@ -109,15 +120,25 @@ class ScopeTest < Redmine::IntegrationTest
     assert_equal %w[eng api], projects.map { |p| p['identifier'] }, 'the filter sends the identifier back as `project`'
   end
 
-  def test_scope_dates_follow_days
+  def test_the_period_is_the_last_days_including_today
     travel_to Time.utc(2026, 12, 8, 12)
-    scope = Pulse::Scope.new(user: @world.dev, days: 30)
+    user = @world.dev
+    log_user(user.login, PulseWorld::PASSWORD)
+    @world.ticket(status: @world.released, closed_on: Time.utc(2026, 11, 9, 8)) # day 30 of 30
+    @world.ticket(status: @world.released, closed_on: Time.utc(2026, 11, 8, 20)) # one day too early
+    @world.ticket(status: @world.released, closed_on: Time.utc(2026, 12, 8, 9))
 
-    assert_equal Date.new(2026, 12, 8), scope.today
-    assert_equal Date.new(2026, 11, 9), scope.from
+    seven = overview
+    thirty = overview('days' => '30')
+
+    assert_equal [7, 30], [seven['meta']['days'], thirty['meta']['days']]
+    assert_equal ['2026-12-08'] * 2, [seven['meta']['today'], thirty['meta']['today']]
+    assert_equal [1, 2], [seven['closed']['n'], thirty['closed']['n']]
+    assert_matches_list(thirty['closed'].transform_keys(&:to_sym), user)
   end
 
-  def test_filter_count_matches_its_list
+  # Each number is counted by Redmine's own issue query for its link, so it matches the list behind it.
+  def test_numbers_match_their_lists
     user = @world.dev
     log_user(user.login, PulseWorld::PASSWORD)
     now = Time.current
@@ -130,54 +151,36 @@ class ScopeTest < Redmine::IntegrationTest
     @world.ticket(status: @world.released, closed_on: now - 2.days)
     @world.ticket(project: @world.api, status: @world.released, closed_on: now - 20.days)
 
-    scope = Pulse::Scope.new(user: user)
-    cases = [
-      [{ 'status_id' => ['=', [@world.in_progress.id]] }, 2],
-      [{ 'updated_on' => ['<t-', ['30']] }, 1],
-      [{ 'closed_on' => ['>t-', [6]] }, 1]
-    ]
-    cases.each do |filters, expected|
-      filter = Pulse::Filter.new(scope, filters)
-      assert_equal expected, filter.count, "count of #{filters}"
-      assert_matches_list(filter.num, user)
-    end
+    body = overview
+    in_progress = body['pipeline'].find { |s| s['label'] == 'In progress' }['now']
+
+    assert_equal [2, 1, 1], [in_progress['n'], body['waiting_stale']['n'], body['closed']['n']]
+    [in_progress, body['waiting_stale'], body['closed']].each { |num| assert_matches_list(num.transform_keys(&:to_sym), user) }
   end
 
-  def test_filter_url_opens_the_root_list_without_initiatives
-    scope = Pulse::Scope.new(user: @world.dev)
-    url = Pulse::Filter.new(scope, 'status_id' => ['o']).url
+  def test_a_link_opens_the_root_list_without_initiatives
+    log_user(@world.dev.login, PulseWorld::PASSWORD)
+    url = overview['working']['url']
 
     assert_match %r{\A/projects/eng/issues\?}, url
     query = Rack::Utils.parse_nested_query(url.split('?', 2).last)
     assert_equal '!', query['op']['subproject_id']
     assert_equal [@world.initiatives.id.to_s], query['v']['subproject_id']
-    assert_equal 'o', query['op']['status_id']
+    assert_equal '=', query['op']['status_id']
   end
 
-  def test_filter_without_initiatives_project_includes_all_subprojects
+  def test_without_an_initiatives_project_every_subproject_counts
     @world.configure!('initiatives_project_id' => nil)
     @world.ticket(project: @world.initiatives, tracker: @world.initiative, status: @world.in_progress)
     @world.ticket(project: @world.api, status: @world.in_progress)
     user = @world.dev
     log_user(user.login, PulseWorld::PASSWORD)
 
-    filter = Pulse::Filter.new(Pulse::Scope.new(user: user), 'status_id' => ['o'])
-    assert_equal 2, filter.count
-    assert_matches_list(filter.num, user)
-  end
+    working = overview['working']
 
-  def test_filter_counts_by_group
-    user = @world.dev
-    @world.ticket(status: @world.in_progress, assigned_to: user)
-    @world.ticket(project: @world.api, status: @world.in_progress, tracker: @world.bug)
-    @world.ticket(status: @world.blocked, assigned_to: user)
-    @world.ticket(project: @world.initiatives, tracker: @world.initiative, status: @world.in_progress)
-    filter = Pulse::Filter.new(Pulse::Scope.new(user: user), 'status_id' => ['o'])
-
-    assert_equal({ @world.in_progress.id => 2, @world.blocked.id => 1 }, filter.count_by('status'))
-    assert_equal({ @world.task.id => 2, @world.bug.id => 1 }, filter.count_by('tracker'))
-    assert_equal({ user.id => 2, nil => 1 }, filter.count_by('assigned_to'))
-    assert_raises(ArgumentError) { filter.count_by('project') }
+    assert_equal 2, working['n']
+    assert_matches_list(working.transform_keys(&:to_sym), user)
+    assert_equal '*', Rack::Utils.parse_nested_query(working['url'].split('?', 2).last)['op']['subproject_id']
   end
 
   def test_viewer_of_a_sub_project_only_gets_counts_but_no_links_or_root_name
@@ -188,104 +191,90 @@ class ScopeTest < Redmine::IntegrationTest
     @world.ticket(project: @world.web, status: @world.in_progress)
     log_user(user.login, PulseWorld::PASSWORD)
 
-    meta = overview['meta']
+    body = overview
+    meta = body['meta']
     assert_equal({ 'id' => @world.eng.id, 'name' => 'All projects you can open', 'identifier' => '' }, meta['project'])
     assert_equal ['api'], meta['projects'].map { |p| Project.find(p['id']).identifier }
 
-    filter = Pulse::Filter.new(Pulse::Scope.new(user: user), 'status_id' => ['o'])
-    assert_equal 2, filter.count
-    assert_equal({ n: 2, url: nil, exact: true }, filter.num)
-    assert_nil Pulse::Filter.new(Pulse::Scope.new(user: user), 'status_id' => ['c']).url
+    assert_equal 2, body['gauges']['open']
+    assert_equal({ 'n' => 1, 'url' => nil, 'exact' => true }, body['working'])
+    assert_equal({ 'n' => 1, 'url' => nil, 'exact' => true }, body['waiting'])
   end
 
   def test_viewer_of_the_root_gets_links_and_its_name
     log_user(@world.dev.login, PulseWorld::PASSWORD)
+    body = overview
 
-    assert_equal({ 'id' => @world.eng.id, 'name' => 'Engineering', 'identifier' => 'eng' }, overview['meta']['project'])
-    assert_match %r{\A/projects/eng/issues\?}, Pulse::Filter.new(Pulse::Scope.new(user: @world.dev), 'status_id' => ['o']).num[:url]
+    assert_equal({ 'id' => @world.eng.id, 'name' => 'Engineering', 'identifier' => 'eng' }, body['meta']['project'])
+    assert_match %r{\A/projects/eng/issues\?}, body['working']['url']
   end
 
   def test_viewer_who_can_open_nothing_counts_zero
     @world.ticket(status: @world.in_progress)
-    filter = Pulse::Filter.new(Pulse::Scope.new(user: @world.outsider), 'status_id' => ['o'])
+    log_user(@world.outsider.login, PulseWorld::PASSWORD)
+    body = overview
 
-    assert_equal 0, filter.count
-    assert_equal({}, filter.count_by('status'))
-    assert_equal 0, filter.num[:n]
+    assert_equal 0, body['gauges']['open']
+    assert_equal({ 'n' => 0, 'url' => nil, 'exact' => true }, body['working'])
+    assert_empty body['trackers']
   end
 
-  def test_filter_counts_as_the_scope_viewer_whoever_is_current
-    @world.ticket(status: @world.in_progress, assigned_to: @world.own_only)
+  # Redmine's own visibility applies: a viewer who may only see their own tickets counts those.
+  def test_counts_are_those_of_the_viewer
+    user = @world.own_only
+    @world.ticket(status: @world.in_progress, assigned_to: user)
     @world.ticket(status: @world.in_progress)
-    User.current = User.anonymous
-    filter = Pulse::Filter.new(Pulse::Scope.new(user: @world.own_only), 'status_id' => ['o'])
+    log_user(user.login, PulseWorld::PASSWORD)
+    body = overview
 
-    assert_equal 1, filter.count
-    assert_equal User.anonymous, User.current
+    assert_equal 1, body['gauges']['open']
+    assert_equal 1, body['working']['n']
+    assert_matches_list(body['working'].transform_keys(&:to_sym), user)
   end
 
   def test_period_follows_viewer_time_zone
     user = @world.dev
-    user.pref.update!(time_zone: 'Asia/Kuwait')
+    user.pref.update!(time_zone: 'Africa/Nairobi')
     log_user(user.login, PulseWorld::PASSWORD)
-    # 01:30 on the 9th in Kuwait; ">t- 6" starts on the 3rd, 21:00 UTC on the 2nd
+    # 01:30 on the 9th in Nairobi; ">t- 6" starts on the 3rd, 21:00 UTC on the 2nd
     travel_to Time.utc(2026, 12, 8, 22, 30)
-    inside = @world.ticket(status: @world.released, closed_on: Time.utc(2026, 12, 2, 21, 30))
+    @world.ticket(status: @world.released, closed_on: Time.utc(2026, 12, 2, 21, 30))
     @world.ticket(status: @world.released, closed_on: Time.utc(2026, 12, 2, 20, 30))
 
-    scope = Pulse::Scope.new(user: user, days: 7)
-    assert_equal Date.new(2026, 12, 9), scope.today
-    assert_equal Date.new(2026, 12, 3), scope.from
-    assert_equal Time.utc(2026, 12, 2, 21), scope.from_time
-    assert_equal Time.utc(2026, 12, 9, 21), scope.to_time
+    body = overview
 
-    filter = Pulse::Filter.new(scope, 'closed_on' => ['>t-', [scope.days - 1]])
-    assert_equal 1, filter.count
-    assert_equal [inside.id], Issue.where(project_id: @world.eng.id, closed_on: scope.from_time...scope.to_time).pluck(:id)
-    assert_matches_list(filter.num, user)
+    assert_equal '2026-12-09', body['meta']['today']
+    assert_equal 1, body['closed']['n']
+    assert_matches_list(body['closed'].transform_keys(&:to_sym), user)
+    assert_equal '2026-12-07', body['weeks'].last['start'] # Monday
   end
 
   def test_period_for_a_viewer_without_time_zone_uses_the_server_day
     user = @world.dev
     travel_to Time.utc(2026, 12, 8, 22, 30)
-    scope = Pulse::Scope.new(user: user, days: 7)
+    log_user(user.login, PulseWorld::PASSWORD)
+    noon = Time.utc(user.today.year, user.today.month, user.today.day, 12)
+    @world.ticket(status: @world.released, closed_on: noon - 6.days)
+    @world.ticket(status: @world.released, closed_on: noon - 7.days)
 
-    assert_equal user.today, scope.today
-    assert_equal user.today - 6, scope.from
+    body = overview
+
+    assert_equal user.today.iso8601, body['meta']['today']
+    assert_equal 1, body['closed']['n']
+    assert_matches_list(body['closed'].transform_keys(&:to_sym), user)
   end
 
-  def test_filter_with_an_empty_value_list_is_zero_without_a_query
+  # A bucket with no status on this install is zero with no list; it must not fall back to counting every ticket.
+  def test_a_bucket_with_no_status_counts_zero_and_has_no_list
     @world.ticket(status: @world.on_hold)
-    @world.configure!('buckets' => { @world.new.id.to_s => 'new' }) # no hold status on this install
-    scope = Pulse::Scope.new(user: @world.dev)
-    hold = Pulse::Filter.new(scope, 'status_id' => ['=', scope.settings.statuses_in(:hold)])
-    queries = []
-    callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == 'SCHEMA' }
+    @world.ticket(status: @world.in_progress)
+    @world.configure!('buckets' => { @world.new.id.to_s => 'new', @world.in_progress.id.to_s => 'working' })
+    log_user(@world.dev.login, PulseWorld::PASSWORD)
 
-    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
-      assert_equal 0, hold.count
-      assert_equal({}, hold.count_by('status'))
-      assert_equal({ n: 0, url: nil, exact: true }, hold.num)
-      assert_equal({ n: 0, url: nil, exact: false }, hold.num(exact: false))
-      assert_nil hold.url
-    end
-    assert_empty queries
-    assert_equal 1, Pulse::Filter.new(scope, 'status_id' => ['=', [@world.on_hold.id]]).count
-  end
+    body = overview
 
-  def test_filter_num_takes_a_count_known_already
-    scope = Pulse::Scope.new(user: @world.dev)
-    num = Pulse::Filter.new(scope, 'status_id' => ['=', [@world.done.id]]).num(7, exact: false)
-
-    assert_equal 7, num[:n]
-    assert_equal false, num[:exact]
-    assert_match %r{status_id}, num[:url]
-  end
-
-  def test_scope_keeps_the_settings_it_is_given
-    settings = Pulse::Settings.current
-
-    assert_same settings, Pulse::Scope.new(user: @world.dev, settings: settings).settings
-    assert_equal @world.eng.id, Pulse::Scope.new(user: @world.dev).settings.root_project_id
+    assert_equal({ 'n' => 0, 'url' => nil, 'exact' => true }, body['hold'])
+    assert_equal({ 'n' => 0, 'url' => nil, 'exact' => true }, body['waiting'])
+    assert_equal 1, body['trackers'].first['counts']['other']
   end
 end

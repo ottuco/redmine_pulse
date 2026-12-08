@@ -234,12 +234,17 @@ class InitiativesApiTest < Redmine::IntegrationTest
     assert_equal 'critical', item(body, on_time)['health']
     # the facts count the active statuses only, whatever the other statuses' late_days
     assert_equal({ 'active' => 5, 'late_active' => 2, 'late_healthy' => 1, 'with_subs' => 2, 'total' => 9 }, body['facts'])
+    # the Overview gauge applies the same rule: 2 on time, 2 late and the one with no target is neither
+    gauges = overview['gauges']
+    assert_equal [5, 2, 2, 1], gauges.values_at('initiatives_active', 'initiatives_on_time', 'initiatives_late', 'initiatives_no_target')
+    assert_equal body['facts']['late_active'], gauges['initiatives_late']
+    assert_equal body['facts']['active'], gauges['initiatives_active']
   end
 
   def test_late_days_follow_the_viewer_time_zone
     user = login
-    user.pref.update!(time_zone: 'Asia/Kuwait')
-    travel_to Time.utc(2026, 12, 8, 22, 30) # already the 9th in Kuwait
+    user.pref.update!(time_zone: 'Africa/Nairobi')
+    travel_to Time.utc(2026, 12, 8, 22, 30) # already the 9th in Nairobi
     one = initiative(target: Date.new(2026, 12, 8))
 
     assert_equal 1, item(initiatives, one)['late_days']
@@ -327,6 +332,8 @@ class InitiativesApiTest < Redmine::IntegrationTest
     assert_equal({ 'active' => 0, 'late_active' => 0, 'late_healthy' => 0, 'with_subs' => 0, 'total' => 0 }, body['facts'])
     assert_nil gauges['initiatives_on_time']
     assert_nil gauges['initiatives_active']
+    assert_nil gauges['initiatives_late']
+    assert_nil gauges['initiatives_no_target']
   end
 
   def test_no_initiatives_project_configured
@@ -338,7 +345,8 @@ class InitiativesApiTest < Redmine::IntegrationTest
 
     assert_equal false, body['visible']
     assert_equal [], body['groups']
-    assert_nil overview['gauges']['initiatives_on_time']
+    gauges = overview['gauges']
+    assert_equal [nil] * 4, gauges.values_at('initiatives_on_time', 'initiatives_active', 'initiatives_late', 'initiatives_no_target')
   end
 
   def test_overview_gauge
@@ -353,6 +361,8 @@ class InitiativesApiTest < Redmine::IntegrationTest
 
     assert_equal 2, gauges['initiatives_on_time']
     assert_equal 4, gauges['initiatives_active']
+    assert_equal 1, gauges['initiatives_late'] # the review one; the one with no target is not late
+    assert_equal 1, gauges['initiatives_no_target']
   end
 
   def test_overview_gauge_with_no_active_initiatives
@@ -361,8 +371,7 @@ class InitiativesApiTest < Redmine::IntegrationTest
 
     gauges = overview['gauges']
 
-    assert_equal 0, gauges['initiatives_on_time']
-    assert_equal 0, gauges['initiatives_active']
+    assert_equal [0, 0, 0, 0], gauges.values_at('initiatives_on_time', 'initiatives_active', 'initiatives_late', 'initiatives_no_target')
   end
 
   def test_the_project_filter_does_not_narrow_initiatives
@@ -425,14 +434,15 @@ class InitiativesApiTest < Redmine::IntegrationTest
     assert_nil row['impact']
     assert_nil row['target']
     assert_equal [], initiatives['impacts']
-    assert_equal [0, 1], overview.values_at('gauges').map { |g| g.values_at('initiatives_on_time', 'initiatives_active') }.first
+    # a target the viewer cannot see counts as no target
+    assert_equal [0, 1, 0, 1], overview['gauges'].values_at('initiatives_on_time', 'initiatives_active', 'initiatives_late', 'initiatives_no_target')
 
     reset!
     log_user(inside.login, PulseWorld::PASSWORD)
     row = item(initiatives, one)
     assert_equal 'High', row['impact']
     assert_equal (@today + 2).iso8601, row['target']
-    assert_equal [1, 1], overview['gauges'].values_at('initiatives_on_time', 'initiatives_active')
+    assert_equal [1, 1, 0, 0], overview['gauges'].values_at('initiatives_on_time', 'initiatives_active', 'initiatives_late', 'initiatives_no_target')
   end
 
   # Journals the viewer cannot see do not count: a project they cannot open, an archived project, a private note

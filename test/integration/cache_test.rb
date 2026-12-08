@@ -228,7 +228,7 @@ class CacheTest < Redmine::IntegrationTest
     travel_to Time.utc(2026, 12, 8, 22, 30)
     login
     assert_equal '2026-12-08', api(:overview)['meta']['today']
-    @world.dev.pref.update!(time_zone: 'Asia/Kuwait') # 01:30 on the 9th there
+    @world.dev.pref.update!(time_zone: 'Africa/Nairobi') # 01:30 on the 9th there
 
     assert_equal '2026-12-09', api(:overview)['meta']['today']
   end

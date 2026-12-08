@@ -27,6 +27,11 @@ module Pulse
     }.freeze
 
     BUCKETS = %w[working waiting done new hold].freeze
+    # The buckets as symbols, and with :other (an open status that is not mapped) as pages count them.
+    BUCKET_NAMES = BUCKETS.map(&:to_sym).freeze
+    BUCKETS_WITH_OTHER = (BUCKET_NAMES + [:other]).freeze
+    # Role keys the pages use for themselves: the Other row and the all-roles row.
+    RESERVED_ROLE_KEYS = %w[other everyone].freeze
 
     # SHA1 of the settings text as stored: changes whenever the settings do (a cache keyed on it goes stale).
     attr_reader :digest
@@ -124,6 +129,7 @@ module Pulse
 
     def read_role(role, index)
       return skip('roles') unless role.is_a?(Hash) && role['key'].present?
+      return reserved(role['key']) if RESERVED_ROLE_KEYS.include?(role['key'].to_s)
 
       groups = existing(Group, ids(role['group_ids'], 'roles'), 'roles', :group)
       { key: role['key'].to_s, label: (role['label'].presence || role['key']).to_s, group_ids: groups,
@@ -178,6 +184,11 @@ module Pulse
       found = model.where(id: wanted).pluck(:id)
       (wanted - found).each { |missing| @warnings << t('missing', key: key, kind: t("kind.#{kind}"), id: missing) }
       wanted & found
+    end
+
+    def reserved(key)
+      @warnings << t('reserved_role', key: key)
+      nil
     end
 
     def skip(key)

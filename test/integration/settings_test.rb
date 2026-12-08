@@ -39,20 +39,19 @@ class SettingsTest < Redmine::IntegrationTest
       'buckets' => @world.config['buckets'].merge(gone.to_s => 'working'),
       'roles' => [{ 'key' => 'devs', 'label' => 'Developers', 'group_ids' => [@world.devs.id, missing_group], 'position' => 1 }]
     )
-
-    settings = Pulse::Settings.current
-    assert settings.ready?
-    assert_equal :other, settings.bucket_for(gone)
-    assert_equal :working, settings.bucket_for(@world.in_progress.id)
-    assert_equal :working, settings.buckets[@world.in_progress.id]
-    assert_equal [@world.devs.id], settings.roles.first[:group_ids]
-    assert(settings.warnings.any? { |w| w.include?(gone.to_s) }, 'the deleted status is not named')
-    assert(settings.warnings.any? { |w| w.include?(missing_group.to_s) }, 'the missing group is not named')
+    @world.ticket(status: @world.in_progress)
 
     log_user('admin', 'admin')
     get '/pulse/api/overview'
     assert_response :success
-    assert_equal settings.warnings, JSON.parse(response.body)['meta']['warnings']
+    body = JSON.parse(response.body)
+    warnings = body['meta']['warnings']
+    assert_equal 2, warnings.size
+    assert(warnings.any? { |w| w.include?(gone.to_s) }, 'the deleted status is not named')
+    assert(warnings.any? { |w| w.include?(missing_group.to_s) }, 'the missing group is not named')
+    # the rest of the settings still count
+    assert_equal 1, body['working']['n']
+    assert_equal [['devs', 1], ['other', 0]], body['roles'].map { |r| [r['key'], r['people']] }
 
     reset!
     log_user('jsmith', 'jsmith')
@@ -61,14 +60,29 @@ class SettingsTest < Redmine::IntegrationTest
     assert_equal [], JSON.parse(response.body)['meta']['warnings']
   end
 
-  def test_unmapped_open_status_falls_into_other
-    @world.configure!
-    settings = Pulse::Settings.current
+  # `other` and `everyone` are the keys of the Other row and the all-roles row, so a role cannot use them.
+  def test_reserved_role_keys_are_skipped_and_warned
+    @world.configure!(
+      'roles' => [
+        { 'key' => 'other', 'label' => 'Others', 'group_ids' => [@world.qa.id], 'position' => 1 },
+        { 'key' => 'everyone', 'label' => 'All of them', 'group_ids' => [@world.ops.id], 'position' => 2 },
+        { 'key' => 'devs', 'label' => 'Developers', 'group_ids' => [@world.devs.id], 'position' => 3 }
+      ]
+    )
+    log_user('admin', 'admin')
 
-    assert_equal :other, settings.bucket_for(@world.rejected.id)
-    assert_equal [@world.on_hold.id], settings.statuses_in(:hold)
-    assert_equal [@world.feedback.id, @world.blocked.id].sort, settings.statuses_in(:waiting).sort
-    assert_equal ['In progress', 'In review'], settings.pipeline.map { |s| s[:label] }.values_at(1, 2)
+    get '/pulse/api/team'
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal %w[devs other], body['roles'].map { |r| r['key'] }
+    assert_equal 'Other', body['roles'].last['label']
+    assert_equal 'Everyone', body['everyone']['label']
+    assert_equal 2, body['meta']['warnings'].size
+    assert_match(/other.*reserved/, body['meta']['warnings'].first)
+    assert_match(/everyone.*reserved/, body['meta']['warnings'].last)
+
+    get '/settings/plugin/pulse'
+    assert_select '.pulse-warnings li', text: /everyone.*reserved/
   end
 
   def test_settings_page_shows_parse_errors

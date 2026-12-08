@@ -16,6 +16,11 @@ module Pulse
   # A forced recount is allowed once an entry is REFRESH_AFTER seconds old, so a viewer (or a script) that
   # asks for a recount on every request still costs one computation a minute per page, params and viewer.
   # The payload's meta carries `computed_at` and `refresh_after` (nil once a recount is allowed).
+  #
+  # Any change to the entry's shape (the fields it holds, or how the payload is laid out) must bump the `v1` in
+  # the key: an entry of another shape under the same key would be read by code that does not expect it.
+  # `changed?` is checked before any other field of an entry is read, so an entry from another plugin version
+  # is dropped before its shape matters.
   class Cache
     REFRESH_AFTER = 60 # seconds
 
@@ -36,7 +41,7 @@ module Pulse
     def fetch(force:)
       now = Time.now.utc
       entry = Rails.cache.read(key)
-      entry = nil if entry && (stale?(entry, now) || changed?(entry) || (force && refreshable?(entry, now)))
+      entry = nil if entry && (changed?(entry) || stale?(entry, now) || (force && refreshable?(entry, now)))
       entry ||= compute(now) { yield }
       with_times(entry, now)
     end

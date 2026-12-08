@@ -97,8 +97,7 @@ module Pulse
     # tagged with the ancestor it belongs to as `initiatives.id` (a ticket is its own descendant here).
     def family_journals(issue_ids)
       Journal.visible(@scope.user).where(journalized_type: 'Issue')
-             .joins('INNER JOIN issues initiatives ON initiatives.root_id = issues.root_id ' \
-                    'AND initiatives.lft <= issues.lft AND initiatives.rgt >= issues.rgt')
+             .joins(Family.join(inclusive: true))
              .where('initiatives.id' => issue_ids)
     end
 

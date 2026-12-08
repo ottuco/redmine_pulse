@@ -94,7 +94,7 @@ class OverviewApiTest < Redmine::IntegrationTest
 
   def test_moves_count_status_changes_in_period
     build_company
-    user = login
+    login
     move(@world.ticket(status: @world.new), @world.in_progress)
     move(@world.ticket(status: @world.new), @world.in_progress, at: @now - 10.days)
     # moving twice into the stage still counts one ticket
@@ -110,7 +110,6 @@ class OverviewApiTest < Redmine::IntegrationTest
     assert_equal 3, thirty['n']
     assert_equal false, seven['exact']
     assert_match %r{\A/projects/eng/issues\?}, seven['url']
-    assert_equal 3, Pulse::History.new(Pulse::Scope.new(user: user, days: 30)).moves_into([@world.in_progress.id, @world.reopened.id])
   end
 
   def test_moves_only_count_visible_tickets_in_scope
@@ -121,8 +120,12 @@ class OverviewApiTest < Redmine::IntegrationTest
     move(hidden, @world.in_progress)
     @world.api.update!(inherit_members: false)
 
-    assert_equal 1, Pulse::History.new(Pulse::Scope.new(user: @world.dev)).moves_into([@world.in_progress.id])
-    assert_equal 2, Pulse::History.new(Pulse::Scope.new(user: User.find_by(login: 'admin'))).moves_into([@world.in_progress.id])
+    moved_in = ->(body) { body['pipeline'].find { |s| s['label'] == 'In progress' }['moved_in']['n'] }
+    login
+    assert_equal 1, moved_in.call(overview)
+    reset!
+    log_user('admin', 'admin')
+    assert_equal 2, moved_in.call(overview)
   end
 
   def test_released_stage_shows_moves_in_the_period
@@ -132,6 +135,21 @@ class OverviewApiTest < Redmine::IntegrationTest
 
     assert_equal 2, overview['pipeline'].last['now']['n']
     assert_equal 3, overview('days' => '30')['pipeline'].last['now']['n']
+  end
+
+  # The nearest list to "moved into Released": the Released tickets closed in the period, not every one ever.
+  def test_released_stage_links_to_the_tickets_released_in_the_period
+    build_company
+    @world.ticket(status: @world.released, closed_on: @now - 10.days)
+    user = login
+    released = overview['pipeline'].last['now']
+    query = Rack::Utils.parse_nested_query(released['url'].split('?', 2).last)
+
+    assert_equal false, released['exact']
+    assert_equal ['>t-', ['6']], [query['op']['closed_on'], query['v']['closed_on']]
+    assert_equal [@world.released.id.to_s], query['v']['status_id']
+    assert_equal 2, released['n'] # the two that moved in the period (one created Released 10 days ago did not move)
+    assert_matches_list(released.transform_keys(&:to_sym), user) # here the moves and the closings coincide
   end
 
   def test_waiting_stale_hold_opened_closed
@@ -254,9 +272,9 @@ class OverviewApiTest < Redmine::IntegrationTest
 
   def test_weeks_follow_the_viewer_time_zone
     user = @world.dev
-    user.pref.update!(time_zone: 'Asia/Kuwait')
+    user.pref.update!(time_zone: 'Africa/Nairobi')
     travel_to Time.utc(2026, 12, 9, 12)
-    @world.ticket(created_on: Time.utc(2026, 12, 6, 22)) # 01:00 on Monday the 7th in Kuwait
+    @world.ticket(created_on: Time.utc(2026, 12, 6, 22)) # 01:00 on Monday the 7th in Nairobi
     login(user)
 
     assert_equal [0, 1], overview['weeks'].last(2).map { |w| w['opened'] }
@@ -341,17 +359,18 @@ class OverviewApiTest < Redmine::IntegrationTest
   # Counting is the cost on a big install: one grouped query per figure, never one per number. The rest are
   # small lookups: about 3 per count (the viewer's groups, the subproject list) and the filter lists once; the
   # initiatives gauge adds one query on issues and about ten lookups (project, visibility, custom fields).
+  # Measured on the request, where Rails' query cache answers repeated lookups: 82 queries, 17 of them on issues.
   def test_one_overview_runs_a_bounded_number_of_queries
     build_company
     @world.configure!('initiative_active_status_ids' => [@world.new.id]) # the gauge reads the initiatives too
-    scope = Pulse::Scope.new(user: @world.dev)
+    login
     queries = []
     callback = ->(*, payload) { queries << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached] }
-    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { Pulse::Overview.new(scope).to_h }
+    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { overview }
     on_issues = queries.grep(/FROM "issues"/)
 
     assert_operator on_issues.size, :<=, 17, on_issues.join("\n")
-    assert_operator queries.size, :<=, 110, queries.join("\n")
+    assert_operator queries.size, :<=, 90, queries.join("\n")
   end
 
   def test_settings_are_parsed_once_per_request
