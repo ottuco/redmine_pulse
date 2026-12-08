@@ -8,7 +8,8 @@ module Pulse
   #
   # `filters` maps a filter name to [operator] or [operator, [values]].
   class Filter
-    GROUPS = %w[status tracker assigned_to].freeze
+    GROUPS = { 'status' => 'issues.status_id', 'tracker' => 'issues.tracker_id',
+               'assigned_to' => 'issues.assigned_to_id' }.freeze
 
     def initialize(scope, filters = {})
       @scope = scope
@@ -16,29 +17,39 @@ module Pulse
     end
 
     # The issue list of the scope's project, opened with these filters; nil when the viewer cannot open
-    # that project (the link would be a 403).
+    # that project (the link would be a 403) or when a filter matches nothing (see #empty?).
     def url
-      return unless @scope.project_visible?
+      return if empty? || !@scope.project_visible?
 
       "#{Redmine::Utils.relative_url_root}/projects/#{@scope.project.identifier}/issues?#{query_string}"
     end
 
+    # True when a filter lists the values to match (`=`) and the list is empty, for example the statuses of a
+    # bucket this install does not use. It matches nothing, so no query runs (an empty list would make an
+    # invalid one) and there is no list to link to.
+    def empty?
+      @filters.any? { |_field, (operator, values)| operator == '=' && Array(values).empty? }
+    end
+
     def count
+      return 0 if empty?
+
       with_query { |query| query.issue_count }
     end
 
     # Counts per `group` ('status', 'tracker' or 'assigned_to'): { id => count }, with nil for unassigned.
+    # The query's own scope grouped on the id column (Query#result_count_by_group would load every record).
     def count_by(group)
-      raise ArgumentError, "cannot group by #{group}" unless GROUPS.include?(group)
+      column = GROUPS.fetch(group) { raise ArgumentError, "cannot group by #{group}" }
+      return {} if empty?
 
-      with_query do |query|
-        query.group_by = group
-        query.result_count_by_group.transform_keys { |key| key.respond_to?(:id) ? key.id : key }
-      end
+      with_query { |query| query.base_scope.group(column).count }
     end
 
-    def num
-      { n: count, url: url, exact: true }
+    # The number and its link. Pass `known` when the count came from a grouped query already; `exact: false`
+    # marks a number that only approximates its list (the link opens the nearest list).
+    def num(known = nil, exact: true)
+      { n: empty? ? 0 : (known || count), url: url, exact: exact }
     end
 
     private
@@ -61,12 +72,10 @@ module Pulse
       params.to_query.gsub('%5B', '[').gsub('%5D', ']')
     end
 
-    # The query a browser following #url would build, evaluated for the scope's viewer.
+    # The query a browser following #url would build (on the scope's shared query), evaluated for the scope's viewer.
     def with_query
       parsed = Rack::Utils.parse_nested_query(query_string).with_indifferent_access
-      @scope.as_viewer do
-        yield IssueQuery.new(name: '_', project: @scope.project).build_from_params(parsed)
-      end
+      @scope.as_viewer { yield @scope.query.build_from_params(parsed) }
     end
   end
 end

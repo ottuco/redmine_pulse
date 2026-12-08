@@ -2,6 +2,11 @@ en:
   label_pulse: Pulse
   label_pulse_all_projects: All projects you can open
   pulse:
+    overview:
+      released: Released
+      other_trackers:
+        one: Other %{count} tracker
+        other: Other %{count} trackers
     settings:
       help: "Pulse is configured with one JSON document. Ids are Redmine ids (projects, statuses, trackers, groups, priorities, custom fields)."
       errors: "Pulse is not ready. Fix these, then save again:"

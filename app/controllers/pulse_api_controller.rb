@@ -11,8 +11,10 @@ class PulseApiController < ApplicationController
   end
 
   def overview
-    scope = Pulse::Scope.new(user: User.current, project_identifier: params[:project], days: days)
-    render json: { meta: scope.meta.merge(computed_at: Time.now.utc.iso8601, refresh_after: nil) }
+    scope = Pulse::Scope.new(user: User.current, project_identifier: params[:project], days: days, settings: settings)
+    payload = Pulse::Overview.new(scope).to_h
+    payload[:meta] = payload[:meta].merge(computed_at: Time.now.utc.iso8601, refresh_after: nil)
+    render json: payload
   end
 
   private
@@ -21,8 +23,13 @@ class PulseApiController < ApplicationController
     render json: { error: 'unauthorized' }, status: :unauthorized unless User.current.logged?
   end
 
+  # Parsed once per request, then handed to the scope.
+  def settings
+    @settings ||= Pulse::Settings.current
+  end
+
   def require_ready
-    render json: { error: 'not_configured' }, status: :service_unavailable unless Pulse::Settings.current.ready?
+    render json: { error: 'not_configured' }, status: :service_unavailable unless settings.ready?
   end
 
   def days

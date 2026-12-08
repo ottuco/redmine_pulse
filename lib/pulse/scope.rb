@@ -6,12 +6,13 @@ module Pulse
   class Scope
     class NotFound < StandardError; end
 
-    attr_reader :user, :days, :project
+    attr_reader :user, :days, :project, :settings
 
-    def initialize(user:, project_identifier: nil, days: 7)
+    # `settings` lets a caller that already parsed them (the controller) share one instance.
+    def initialize(user:, project_identifier: nil, days: 7, settings: Settings.current)
       @user = user
       @days = days
-      @settings = Settings.current
+      @settings = settings
       @root = Project.find_by(id: @settings.root_project_id) or raise NotFound, 'root project'
       @project = find_project(project_identifier)
     end
@@ -27,12 +28,18 @@ module Pulse
 
     # Start of the first day of the period, in UTC.
     def from_time
-      start_of(from)
+      day_start(from)
     end
 
     # Start of the day after today, in UTC: the period is from_time up to, not including, this.
     def to_time
-      start_of(today + 1)
+      day_start(today + 1)
+    end
+
+    # Midnight at the start of `date` in the viewer's zone (else the server's), as a UTC Time.
+    def day_start(date)
+      zone = user.time_zone
+      (zone ? zone.local(date.year, date.month, date.day) : Time.local(date.year, date.month, date.day)).utc
     end
 
     # Ids of the projects whose tickets count: the project and the active ones below it, except Initiatives.
@@ -58,6 +65,12 @@ module Pulse
       yield
     ensure
       User.current = previous
+    end
+
+    # The one IssueQuery every Filter of this scope runs through. Building a query costs about a dozen queries
+    # (its filter lists), so it is built once and each Filter resets its filters.
+    def query
+      @query ||= IssueQuery.new(name: '_', project: project)
     end
 
     # False for a viewer who cannot open the project (the default root, when they only belong to a sub-project):
@@ -92,11 +105,6 @@ module Pulse
     def tree
       @tree ||= @root.self_and_descendants.where(status: [Project::STATUS_ACTIVE, Project::STATUS_CLOSED])
                      .reorder(:lft).to_a.reject { |p| p.id == @settings.initiatives_project_id }
-    end
-
-    def start_of(date)
-      zone = user.time_zone
-      (zone ? zone.local(date.year, date.month, date.day) : Time.local(date.year, date.month, date.day)).utc
     end
 
     def hidden_project_summary

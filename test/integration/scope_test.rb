@@ -236,4 +236,39 @@ class ScopeTest < Redmine::IntegrationTest
     assert_equal user.today, scope.today
     assert_equal user.today - 6, scope.from
   end
+
+  def test_filter_with_an_empty_value_list_is_zero_without_a_query
+    @world.ticket(status: @world.on_hold)
+    @world.configure!('buckets' => { @world.new.id.to_s => 'new' }) # no hold status on this install
+    scope = Pulse::Scope.new(user: @world.dev)
+    hold = Pulse::Filter.new(scope, 'status_id' => ['=', scope.settings.statuses_in(:hold)])
+    queries = []
+    callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == 'SCHEMA' }
+
+    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+      assert_equal 0, hold.count
+      assert_equal({}, hold.count_by('status'))
+      assert_equal({ n: 0, url: nil, exact: true }, hold.num)
+      assert_equal({ n: 0, url: nil, exact: false }, hold.num(exact: false))
+      assert_nil hold.url
+    end
+    assert_empty queries
+    assert_equal 1, Pulse::Filter.new(scope, 'status_id' => ['=', [@world.on_hold.id]]).count
+  end
+
+  def test_filter_num_takes_a_count_known_already
+    scope = Pulse::Scope.new(user: @world.dev)
+    num = Pulse::Filter.new(scope, 'status_id' => ['=', [@world.done.id]]).num(7, exact: false)
+
+    assert_equal 7, num[:n]
+    assert_equal false, num[:exact]
+    assert_match %r{status_id}, num[:url]
+  end
+
+  def test_scope_keeps_the_settings_it_is_given
+    settings = Pulse::Settings.current
+
+    assert_same settings, Pulse::Scope.new(user: @world.dev, settings: settings).settings
+    assert_equal @world.eng.id, Pulse::Scope.new(user: @world.dev).settings.root_project_id
+  end
 end
