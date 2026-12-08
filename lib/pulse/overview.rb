@@ -2,7 +2,7 @@
 
 module Pulse
   # The Overview page's numbers for one viewer and period, in the shape of the API's Overview type
-  # (`roles` are the Team's; the initiative gauges are filled in by a later step).
+  # (`roles` are the Team's; the initiative gauge comes from Initiatives).
   #
   # Exact numbers come from Filter (Redmine's own IssueQuery, so each opens the list it counts) through a few
   # grouped queries: tickets per status (all, and the untouched ones), and per tracker (open, then per bucket).
@@ -115,8 +115,13 @@ module Pulse
         closed: closed[:n], opened: opened[:n], open: open, fresh: open - sum(stale_counts, open_status_ids),
         security_started: security[:open] - security[:new], security_open: security[:open],
         security_new_urgent: security[:urgent_new],
-        initiatives_on_time: nil, initiatives_active: nil
+        initiatives_on_time: initiatives&.first, initiatives_active: initiatives&.last
       }
+    end
+
+    # [on time, active] initiatives, nil when the viewer cannot open the Initiatives project.
+    def initiatives
+      @scope.shared(:initiative_counts) { Initiatives.new(@scope).on_time_counts }
     end
 
     # Open tickets per tracker.

@@ -67,10 +67,16 @@ class PulseWorld < Struct.new(
     Setting.clear_cache
   end
 
-  # Creates a ticket. Dates can be set (created_on, updated_on, closed_on); Redmine would stamp them.
-  def ticket(project: eng, status: new, tracker: task, assigned_to: nil, priority: normal, subject: nil, **dates)
+  # Creates a ticket. Dates can be set (created_on, updated_on, closed_on); Redmine would stamp them. `parent`
+  # makes it a sub-ticket (in any project: the world sets cross-project sub-tickets for it); `values` sets custom
+  # fields, { custom field => value }.
+  def ticket(project: eng, status: new, tracker: task, assigned_to: nil, priority: normal, subject: nil, parent: nil,
+             values: {}, **dates)
+    Setting.cross_project_subtasks = 'system' if parent
     issue = Issue.new(project: project, tracker: tracker, status: status, author: lead, priority: priority,
                       assigned_to: assigned_to, subject: subject || "Ticket #{Issue.count + 1}")
+    issue.parent_issue_id = parent.id if parent
+    issue.custom_field_values = values.to_h { |field, value| [field.id.to_s, value] } if values.any?
     issue.save!
     dates = dates.slice(:created_on, :updated_on, :closed_on)
     Issue.where(id: issue.id).update_all(dates) if dates.any?

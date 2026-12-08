@@ -14,6 +14,10 @@ class PulseApiController < ApplicationController
     render_payload Pulse::Overview
   end
 
+  def initiatives
+    render_payload Pulse::Initiatives
+  end
+
   def team
     render_payload Pulse::Team
   end

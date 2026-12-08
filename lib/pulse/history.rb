@@ -64,6 +64,23 @@ module Pulse
       end
     end
 
+    # History entries (journals) in the period on each ticket and all its descendants, in any project, the ones
+    # the viewer can see: { ticket id => count }. A ticket nobody touched has no entry. One query.
+    def updates_for(issue_ids)
+      return {} if issue_ids.empty?
+
+      family_journals(issue_ids).where(journals: { created_on: @scope.from_time...@scope.to_time })
+                                .group('initiatives.id').count
+    end
+
+    # The time of the latest history entry on each ticket and its descendants, whatever the period:
+    # { ticket id => Time }. One query.
+    def last_activity_for(issue_ids)
+      return {} if issue_ids.empty?
+
+      family_journals(issue_ids).group('initiatives.id').maximum('journals.created_on')
+    end
+
     # Age in days of the oldest open ticket of a tracker, nil when it has none.
     def oldest_open_days(tracker_id)
       created = visible.open.where(tracker_id: tracker_id).minimum(:created_on)
@@ -74,6 +91,15 @@ module Pulse
 
     def visible
       Issue.visible(@scope.user).where(project_id: @scope.project_ids)
+    end
+
+    # Journals the viewer can see on the tickets and their descendants (nested set, any project), each row
+    # tagged with the ancestor it belongs to as `initiatives.id` (a ticket is its own descendant here).
+    def family_journals(issue_ids)
+      Journal.visible(@scope.user).where(journalized_type: 'Issue')
+             .joins('INNER JOIN issues initiatives ON initiatives.root_id = issues.root_id ' \
+                    'AND initiatives.lft <= issues.lft AND initiatives.rgt >= issues.rgt')
+             .where('initiatives.id' => issue_ids)
     end
 
     # Status changes made in the period, one row per change, on visible tickets.

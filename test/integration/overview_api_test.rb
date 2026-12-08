@@ -152,8 +152,8 @@ class OverviewApiTest < Redmine::IntegrationTest
     assert_equal 3, gauges['security_open']
     assert_equal 1, gauges['security_started']
     assert_equal 1, gauges['security_new_urgent']
-    assert_nil gauges['initiatives_on_time']
-    assert_nil gauges['initiatives_active']
+    assert_equal 0, gauges['initiatives_on_time'] # the viewer can open Initiatives; none is in an active status
+    assert_equal 0, gauges['initiatives_active']
   end
 
   def test_security_note
@@ -326,17 +326,19 @@ class OverviewApiTest < Redmine::IntegrationTest
   end
 
   # Counting is the cost on a big install: one grouped query per figure, never one per number. The rest are
-  # small lookups: about 3 per count (the viewer's groups, the subproject list) and the filter lists once.
+  # small lookups: about 3 per count (the viewer's groups, the subproject list) and the filter lists once; the
+  # initiatives gauge adds one query on issues and about ten lookups (project, visibility, custom fields).
   def test_one_overview_runs_a_bounded_number_of_queries
     build_company
+    @world.configure!('initiative_active_status_ids' => [@world.new.id]) # the gauge reads the initiatives too
     scope = Pulse::Scope.new(user: @world.dev)
     queries = []
     callback = ->(*, payload) { queries << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached] }
     ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { Pulse::Overview.new(scope).to_h }
     on_issues = queries.grep(/FROM "issues"/)
 
-    assert_operator on_issues.size, :<=, 16, on_issues.join("\n")
-    assert_operator queries.size, :<=, 100, queries.join("\n")
+    assert_operator on_issues.size, :<=, 17, on_issues.join("\n")
+    assert_operator queries.size, :<=, 110, queries.join("\n")
   end
 
   def test_settings_are_parsed_once_per_request
