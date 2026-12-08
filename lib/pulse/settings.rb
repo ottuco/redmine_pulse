@@ -98,7 +98,8 @@ module Pulse
       @pipeline = Array(data['pipeline']).filter_map do |stage|
         next skip('pipeline') unless stage.is_a?(Hash) && stage['label'].present?
 
-        { label: stage['label'].to_s, status_ids: statuses(stage['status_ids'], 'pipeline') }
+        # `new: true` marks a stage that is new to the team (the page tags it "New")
+        { label: stage['label'].to_s, status_ids: statuses(stage['status_ids'], 'pipeline'), new: stage['new'] == true }
       end
       @released_status_id = statuses([data['released_status_id']].compact, 'released_status_id').first
       @finished_status_ids = statuses(data['finished_status_ids'], 'finished_status_ids')

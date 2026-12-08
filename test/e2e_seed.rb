@@ -332,7 +332,7 @@ module PulseE2eSeed
         { 'label' => 'In Progress', 'status_ids' => [s[:in_progress].id, s[:reopened].id] },
         { 'label' => 'In Review', 'status_ids' => [s[:in_review].id] },
         { 'label' => 'In QA', 'status_ids' => [s[:in_qa].id] },
-        { 'label' => 'In UAT', 'status_ids' => [s[:in_uat].id] },
+        { 'label' => 'In UAT', 'status_ids' => [s[:in_uat].id], 'new' => true },
         { 'label' => 'Done', 'status_ids' => [s[:done].id] }
       ],
       'released_status_id' => s[:released].id,

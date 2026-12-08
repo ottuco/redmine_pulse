@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import VisAxis from '@unovis/vue/components/axis'
 import VisCrosshair from '@unovis/vue/components/crosshair'
 import VisLine from '@unovis/vue/components/line'
@@ -28,7 +28,8 @@ const step = computed(() => {
   const top = Math.max(1, ...props.weeks.flatMap((w) => [w.opened, w.closed]))
   const raw = top / 4
   const base = 10 ** Math.floor(Math.log10(raw))
-  return [1, 2, 2.5, 5, 10].map((m) => m * base).find((s) => s >= raw) ?? raw
+  // whole numbers only: a tick of 2.5 tickets means nothing
+  return Math.max(1, [1, 2, 5, 10].map((m) => m * base).find((s) => s >= raw) ?? raw)
 })
 const yTicks = computed(() => [0, 1, 2, 3, 4].map((k) => k * step.value))
 const xTicks = computed(() => points.value.filter((p) => p.i % 2 === 1 || p.i === points.value.length - 1).map((p) => p.i))
@@ -36,6 +37,21 @@ const xTicks = computed(() => points.value.filter((p) => p.i % 2 === 1 || p.i ==
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 // "2026-11-10" -> "10 Nov", read as written (no time zone: the date is already the viewer's)
 const day = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
+
+// The end labels sit to the right of the lines; when the two last values are closer than LABEL_GAP px on screen, one
+// goes above its point and the other below, so they never touch. The plot's height comes from the container.
+const LABEL_GAP = 14
+const plotHeight = ref(0)
+function onRender(_svg: SVGSVGElement, _margin: unknown, _bleed: unknown, _w: number, _h: number, _cw: number, componentHeight: number) {
+  if (Math.abs(componentHeight - plotHeight.value) > 0.5) plotHeight.value = componentHeight
+}
+const crowded = computed(() => {
+  const p = last.value[0]
+  return !!p && plotHeight.value > 0 && (Math.abs(p.closed - p.opened) / (step.value * 4)) * plotHeight.value < LABEL_GAP
+})
+// the series with the higher value takes the top (a tie: opened on top)
+const openedLabel = computed(() => (!crowded.value ? 'right' : last.value[0].opened >= last.value[0].closed ? 'top' : 'bottom'))
+const closedLabel = computed(() => (!crowded.value ? 'right' : last.value[0].opened >= last.value[0].closed ? 'bottom' : 'top'))
 
 const x = (p: Point) => p.i
 const closed = (p: Point) => p.closed
@@ -61,6 +77,7 @@ const tickY = (v: number | Date) => (typeof v === 'number' ? fmt(v) : '')
         :margin="{ top: 12, right: 78, bottom: 4, left: 0 }"
         :x-domain="[0, Math.max(1, points.length - 1)]"
         :y-domain="[0, step * 4]"
+        :on-render-complete="onRender"
       >
         <VisLine :data="solid" :x="x" :y="opened" color="var(--ink-3)" :line-width="2" :duration="0" />
         <VisLine :data="solid" :x="x" :y="closed" color="var(--working)" :line-width="2" :duration="0" />
@@ -74,7 +91,7 @@ const tickY = (v: number | Date) => (typeof v === 'number' ? fmt(v) : '')
           color="var(--ink-3)"
           :label="(p: Point) => `${copy.overview.trend.opened} ${fmt(p.opened)}`"
           label-color="var(--ink-2)"
-          label-position="right"
+          :label-position="openedLabel"
           :label-hide-overlapping="false"
         />
         <VisScatter
@@ -85,7 +102,7 @@ const tickY = (v: number | Date) => (typeof v === 'number' ? fmt(v) : '')
           color="var(--working)"
           :label="(p: Point) => `${copy.overview.trend.closed} ${fmt(p.closed)}`"
           label-color="var(--ink)"
-          label-position="right"
+          :label-position="closedLabel"
           :label-hide-overlapping="false"
         />
         <VisAxis type="y" :tick-values="yTicks" :tick-format="tickY" :grid-line="true" :tick-line="false" :domain-line="false" />

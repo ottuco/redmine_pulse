@@ -22,8 +22,6 @@ const o = computed(() => copy.overview)
 const ORDER: Part[] = ['working', 'waiting', 'done', 'new']
 
 const days = computed(() => data.value?.meta.days ?? filters.days)
-// Everything being worked on: the open tickets of every tracker (the rows add up to all of them)
-const working = computed(() => (data.value?.trackers ?? []).reduce((sum, t) => sum + (t.counts.working ?? 0), 0))
 
 interface Gauge { id: string; value: number | null; max: number; mark?: number; label: string; title: string; text: string; tip: string }
 
@@ -42,12 +40,15 @@ const gauges = computed<Gauge[]>(() => {
       id: 'fresh', value: fresh, max: 100, mark: undefined, label: `${fresh}%`, title: o.value.gauges.fresh.title,
       text: o.value.gauges.fresh.text(fmt(g.fresh), fmt(g.open)), tip: o.value.gauges.fresh.tip,
     },
-    {
+  ]
+  // no Security tracker in the settings: no Security gauge
+  if (data.value?.security) {
+    list.push({
       id: 'security', value: started, max: 100, mark: undefined, label: `${started}%`, title: o.value.gauges.security.title,
       text: o.value.gauges.security.text(fmt(g.security_open - g.security_started), fmt(g.security_open), fmt(g.security_new_urgent)),
       tip: o.value.gauges.security.tip,
-    },
-  ]
+    })
+  }
   // the Initiatives gauge is for viewers who can open the Initiatives project
   if (g.initiatives_on_time !== null && g.initiatives_active !== null) {
     const ratio = percent(g.initiatives_on_time, g.initiatives_active)
@@ -86,7 +87,7 @@ const roleRows = computed<BarRow[]>(() =>
       <p data-testid="lede" class="mt-2 mb-0 max-w-[70ch] text-[15.5px] text-ink-2">
         <strong class="font-semibold text-ink"><NumLink :num="data.closed" /> {{ o.lede.closed(data.closed.n) }}</strong> and
         <NumLink :num="data.opened" /> {{ o.lede.opened(days) }}
-        <strong class="font-semibold text-ink">{{ fmt(working) }} {{ o.lede.working }}</strong>{{ ' ' }}
+        <strong class="font-semibold text-ink"><NumLink :num="data.working" /> {{ o.lede.working }}</strong>{{ ' ' }}
         <NumLink :num="data.waiting" /> {{ o.lede.waiting(data.waiting.n) }}
       </p>
 

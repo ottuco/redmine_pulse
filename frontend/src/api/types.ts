@@ -1,7 +1,8 @@
 // The API contract, shared with the Ruby payload classes (lib/pulse/*): the same keys, snake_case.
 // All dates are ISO YYYY-MM-DD in the viewer's time zone; times are ISO 8601 UTC.
 // Additions to the plan's contract: `projects[].identifier`, the value the `project` query parameter takes;
-// `security.tracker_id` and `security.tracker_name`, to put the Security task facts under its row; `meta.cache_minutes`.
+// `security.tracker_id` and `security.tracker_name`, to put the Security task facts under its row; `meta.cache_minutes`;
+// `stage.kind` and `stage.tag_new`; `working`.
 
 export type Bucket = 'working' | 'waiting' | 'done' | 'new' | 'hold' | 'other'
 export type Counts = Partial<Record<Bucket | 'closed', number>>
@@ -14,12 +15,15 @@ export interface Meta {
   viewer: { id: number; name: string; admin: boolean }
   warnings: string[]                                          // non-empty only for admins
 }
-export interface Stage { label: string; now: Num; moved_in: Num | null; reopened: number | null }
+export interface Stage {
+  label: string; kind: Bucket | 'released'; tag_new: boolean      // kind: the stage's colour; tag_new: the settings mark it new to the team
+  now: Num; moved_in: Num | null; reopened: number | null
+}
 export interface RoleRow { key: string; label: string; people: number; counts: Counts; total: Num; finished: number; stale_30d: number }
 export interface Overview {
   meta: Meta
   pipeline: Stage[]                    // settings.pipeline order; last = released (now = moves in period)
-  waiting: Num; waiting_stale: Num; hold: Num; opened: Num; closed: Num
+  working: Num; waiting: Num; waiting_stale: Num; hold: Num; opened: Num; closed: Num
   gauges: { closed: number; opened: number; fresh: number; open: number
             security_started: number; security_open: number; security_new_urgent: number
             initiatives_on_time: number | null; initiatives_active: number | null }

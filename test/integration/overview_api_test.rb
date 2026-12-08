@@ -75,6 +75,16 @@ class OverviewApiTest < Redmine::IntegrationTest
     assert_equal [true] * 6 + [false], pipeline.map { |s| s['now']['exact'] }
   end
 
+  def test_pipeline_stages_say_their_colour_and_whether_they_are_new
+    build_company
+    login
+    pipeline = overview['pipeline']
+
+    assert_equal %w[new working working working working done released], pipeline.map { |s| s['kind'] }
+    # only the stage the settings mark `new` carries the tag (In UAT); a missing key means false
+    assert_equal [false, false, false, false, true, false, false], pipeline.map { |s| s['tag_new'] }
+  end
+
   def test_pipeline_stage_numbers_open_the_lists_they_count
     build_company
     user = login
@@ -129,12 +139,13 @@ class OverviewApiTest < Redmine::IntegrationTest
     user = login
     body = overview
 
+    assert_equal 7, body['working']['n'] # In progress 3 and Reopened 1, In review 1, In QA 2
     assert_equal 3, body['waiting']['n']
     assert_equal 1, body['waiting_stale']['n']
     assert_equal 1, body['hold']['n']
     assert_equal 3, body['closed']['n']
     assert_equal 20, body['opened']['n'] # 21 created, one of them 40 days ago
-    %w[waiting waiting_stale hold opened closed].each do |key|
+    %w[working waiting waiting_stale hold opened closed].each do |key|
       assert body[key]['exact'], key
       assert_matches_list(body[key].transform_keys(&:to_sym), user, "#{key} differs from its list")
     end
@@ -278,6 +289,7 @@ class OverviewApiTest < Redmine::IntegrationTest
     assert_equal 7, body['pipeline'].size
     assert_equal 0, body['waiting']['n']
     assert_nil body['waiting']['url']
+    assert_equal 0, body['working']['n']
     assert_equal 8, body['weeks'].size
     assert(body['weeks'].all? { |w| w['opened'].zero? && w['closed'].zero? })
     assert_empty body['trackers']

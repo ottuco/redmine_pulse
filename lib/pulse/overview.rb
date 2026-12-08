@@ -23,6 +23,7 @@ module Pulse
       {
         meta: @scope.meta,
         pipeline: pipeline,
+        working: bucket_num(:working, status_counts),
         waiting: bucket_num(:waiting, status_counts),
         waiting_stale: bucket_num(:waiting, stale_counts, 'updated_on' => ['<t-', [STALE_DAYS]]),
         hold: bucket_num(:hold, status_counts),
@@ -96,6 +97,9 @@ module Pulse
       list = filter('status_id' => ['=', ids])
       {
         label: stage[:label],
+        # the stage's colour: the bucket of its first status
+        kind: @settings.bucket_for(ids.first).to_s,
+        tag_new: stage[:new],
         now: list.num(sum(status_counts, ids)),
         moved_in: list.num(moved, exact: false),
         # a stage's first status is its own; any others are tickets sent back into it
@@ -104,7 +108,7 @@ module Pulse
     end
 
     def released_stage(status_id, moved)
-      { label: I18n.t('pulse.overview.released'), now: filter('status_id' => ['=', [status_id]]).num(moved, exact: false),
+      { label: I18n.t('pulse.overview.released'), kind: 'released', tag_new: false, now: filter('status_id' => ['=', [status_id]]).num(moved, exact: false),
         moved_in: nil, reopened: nil }
     end
 

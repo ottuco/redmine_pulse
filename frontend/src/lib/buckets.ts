@@ -3,7 +3,7 @@ import type { Bucket, Counts } from '@/api/types'
 // A part of a stacked bar: a bucket, or 'closed' (initiatives' sub-tickets).
 export type Part = Bucket | 'closed'
 
-export const PART_COLOR: Record<Part, string> = {
+export const PART_COLOR: Record<Part | 'released', string> = {
   working: 'var(--working)',
   waiting: 'var(--waiting)',
   done: 'var(--done)',
@@ -11,6 +11,7 @@ export const PART_COLOR: Record<Part, string> = {
   hold: 'var(--new)',
   other: 'var(--line-2)',
   closed: 'var(--closed)',
+  released: 'var(--closed)',
 }
 
 // The order the tooltips list every part in, whatever the bar draws.

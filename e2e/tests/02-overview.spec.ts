@@ -53,15 +53,16 @@ test('overview: the pipeline shows the seeded counts in order, In UAT tagged New
   await expect(side).toContainText(`${OVERVIEW.all7.waiting} waiting on someone`);
   await expect(side).toContainText(`${OVERVIEW.all7.waitingStale} of them untouched for 30+ days`);
   await expect(side).toContainText(`${OVERVIEW.all7.hold} on hold`);
-  // In UAT has tickets in the whole tree: no tag there
-  await expect(stage(page, 'In UAT').getByText('New', { exact: true })).toHaveCount(0);
+  // the settings mark In UAT as new to the team: it carries the tag, and says "not used yet" only while empty
+  await expect(stage(page, 'In UAT').getByText('New', { exact: true })).toBeVisible();
+  await expect(stage(page, 'In UAT')).not.toContainText('not used yet');
 
   // one project where nothing is in In UAT and nothing moved in
   await openOverview(page, '/pulse?project=atlas-web');
   await expect(stage(page, 'In UAT').getByTestId('stage-count')).toHaveText('0');
   await expect(stage(page, 'In UAT').getByText('New', { exact: true })).toBeVisible();
   await expect(stage(page, 'In UAT')).toContainText('not used yet');
-  // the other stages with tickets carry no tag
+  // no other stage carries the tag
   await expect(stage(page, 'In QA').getByText('New', { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -72,6 +73,8 @@ test('overview: the lede and the 30-day period', async ({ as }) => {
   const lede = page.getByTestId('lede');
   await expect(lede).toContainText(`${OVERVIEW.all7.closed} tickets closed and ${OVERVIEW.all7.opened} opened in the last 7 days`);
   await expect(lede).toContainText('43 are being worked on');
+  // "being worked on" opens the list of the working statuses
+  expect(await listTotal(page, lede.getByRole('link', { name: '43' }))).toBe(43);
   await expect(lede).toContainText(`${OVERVIEW.all7.waiting} are waiting on someone`);
 
   await choose(page, 'Period', 'Last 30 days');
@@ -112,7 +115,9 @@ test('overview: a stage count opens the Redmine list with the same total in a ne
   // the waiting pile, an exact number too
   expect(await listTotal(page, page.getByTestId('pipeline-side').getByRole('link', { name: String(OVERVIEW.all7.waiting) }))).toBe(OVERVIEW.all7.waiting);
   // "moved in" is approximate and says so
-  const moved = stage(page, 'In QA').getByTestId('stage-moved').getByRole('link');
+  // an approximate number's link keeps the attributes it is given (its root is a tooltip)
+  const moved = stage(page, 'In QA').getByTestId('stage-moved-link');
+  await expect(moved).toHaveAttribute('target', '_blank');
   await moved.focus();
   await expect(page.getByRole('tooltip')).toContainText('Approximate: Redmine has no exact filter for this');
 });
@@ -141,6 +146,45 @@ test('overview: the four gauges show the seeded values', async ({ as }) => {
   const ring = page.getByRole('img', { name: /^Closing pace/ });
   await ring.focus();
   await expect(page.getByRole('tooltip')).toContainText('Closed ÷ opened, last 7 days. The tick marks 100%.');
+});
+
+test('overview: no Security gauge when no Security tracker is set up', async ({ as }) => {
+  const page = await as('teo');
+  await page.route('**/pulse/api/overview*', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.security = null;
+    await route.fulfill({ response, json: body });
+  });
+  await openOverview(page);
+  await expect(page.getByRole('img', { name: /^Closing pace/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Security started/ })).toHaveCount(0);
+  await expect(page.getByTestId('security-note')).toHaveCount(0);
+});
+
+test('overview: at 1024 px every gauge ring fits its column', async ({ as }) => {
+  const page = await as('teo');
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await openOverview(page);
+  const gauges = page.locator('[data-testid^="gauge-"]');
+  await expect(gauges).toHaveCount(4);
+  for (let i = 0; i < 4; i++) {
+    const gauge = gauges.nth(i);
+    const column = (await gauge.boundingBox())!;
+    const ring = gauge.getByRole('img');
+    const box = (await ring.boundingBox())!;
+    expect(box.x + box.width, `gauge ${i} ring inside its column`).toBeLessThanOrEqual(column.x + column.width + 0.5);
+    // nothing of the drawing is cut off by the ring's box
+    const cut = await ring.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [...el.querySelectorAll('svg, svg path')].some((n) => {
+        const b = n.getBoundingClientRect();
+        return b.width > 0 && (b.right > r.right + 1 || b.left < r.left - 1);
+      });
+    });
+    expect(cut, `gauge ${i} drawing cut`).toBe(false);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 test('overview: a zero denominator shows a dash, and a viewer who cannot open the Initiatives project has no such gauge', async ({ as }) => {
@@ -176,10 +220,36 @@ test('overview: the weekly chart has a tooltip on hover of a week', async ({ as 
 
   await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5, { steps: 4 });
   await expect(tip).toContainText('Week of');
-  // the current week is partial: its end label says so, and the line is dashed there
-  await expect(chart.getByText(/^Closed \d/)).toBeVisible();
-  await expect(chart.getByText(/^Opened \d/)).toBeVisible();
+  // the end labels of the two lines never touch, however close the last values are
+  const closed = (await chart.getByText(/^Closed \d/).boundingBox())!;
+  const opened = (await chart.getByText(/^Opened \d/).boundingBox())!;
+  const apart = closed.x + closed.width <= opened.x || opened.x + opened.width <= closed.x ||
+    closed.y + closed.height <= opened.y || opened.y + opened.height <= closed.y;
+  expect(apart, `labels ${JSON.stringify(closed)} and ${JSON.stringify(opened)} overlap`).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('overview: close last values keep apart labels, and the y ticks are whole numbers', async ({ as }) => {
+  const page = await as('teo');
+  // last week: opened 1, closed 2; the others 0-2: a tiny scale where fractional ticks and touching labels would show
+  await page.route('**/pulse/api/overview*', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.weeks = body.weeks.map((w: { start: string }, i: number) => ({ ...w, opened: i % 3, closed: i === 7 ? 2 : 1, partial: i === 7 }));
+    body.weeks[7].opened = 1;
+    await route.fulfill({ response, json: body });
+  });
+  await openOverview(page);
+  const chart = page.getByTestId('trend');
+  await chart.scrollIntoViewIfNeeded();
+  const ticks = await chart.locator('svg text').allTextContents();
+  const yTicks = ticks.filter((t) => /^[\d.,]+$/.test(t));
+  expect(yTicks.length).toBeGreaterThan(2);
+  for (const t of yTicks) expect(t, 'whole-number tick').toMatch(/^\d+$/);
+  const closed = (await chart.getByText(/^Closed \d/).boundingBox())!;
+  const opened = (await chart.getByText(/^Opened \d/).boundingBox())!;
+  expect(closed.y + closed.height <= opened.y || opened.y + opened.height <= closed.y ||
+    closed.x + closed.width <= opened.x || opened.x + opened.width <= closed.x).toBe(true);
 });
 
 test('overview: trackers on one scale, the Security row note, and exact totals', async ({ as }) => {
@@ -270,7 +340,11 @@ test('overview: keyboard, Tab reaches each stage link and shows its tooltip', as
     }
     expect(reached, `Tab reaches ${label}`).toBe(true);
     const text = label === 'Released' ? `${fmt(now)} released in the last 7 days` : `${fmt(now)} in ${label} now`;
-    await expect(page.getByRole('tooltip').filter({ hasText: text })).toBeVisible();
+    const tip = page.getByRole('tooltip').filter({ hasText: text });
+    await expect(tip).toBeVisible();
+    // Released counts moves, which Redmine cannot list exactly: its tooltip says so; the other stages are exact
+    if (label === 'Released') await expect(tip).toContainText('Approximate: Redmine has no exact filter for this');
+    else await expect(tip).not.toContainText('Approximate');
   }
 });
 

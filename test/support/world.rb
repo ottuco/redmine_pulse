@@ -37,7 +37,7 @@ class PulseWorld < Struct.new(
         { 'label' => 'In progress', 'status_ids' => [in_progress.id, reopened.id] },
         { 'label' => 'In review', 'status_ids' => [in_review.id] },
         { 'label' => 'In QA', 'status_ids' => [in_qa.id] },
-        { 'label' => 'In UAT', 'status_ids' => [in_uat.id] },
+        { 'label' => 'In UAT', 'status_ids' => [in_uat.id], 'new' => true },
         { 'label' => 'Done', 'status_ids' => [done.id] }
       ],
       'released_status_id' => released.id,

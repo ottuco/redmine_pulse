@@ -9,32 +9,26 @@ import type { Num, Stage } from '@/api/types'
 import NumLink from './NumLink.vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copy } from '@/copy'
+import { PART_COLOR } from '@/lib/buckets'
 import { fmt } from '@/lib/format'
 
 // The page's one bold element: a bar per stage (height = tickets in that status now) with what moved in under it,
-// then the waiting pile and the on-hold pile. Stage colours follow the stage's place: the first is Not started, the
-// last is Released, the one before it is Done, the ones between are being worked on.
+// then the waiting pile and the on-hold pile. A stage's colour is its `kind` (the bucket of its first status, or
+// Released), and `tag_new` (a setting) tags a stage that is new to the team.
 const props = defineProps<{ stages: Stage[]; waiting: Num; waitingStale: Num; hold: Num; days: 7 | 30 }>()
 
 const grow = !played
 played = true
 
-
 const top = computed(() => Math.max(1, ...props.stages.map((s) => s.now.n)))
 const items = computed(() =>
-  props.stages.map((stage, i) => {
-    const last = i === props.stages.length - 1
-    const kind = i === 0 ? 'new' : last ? 'released' : i === props.stages.length - 2 ? 'done' : 'working'
-    const idle = kind === 'working' && stage.now.n === 0 && (stage.moved_in?.n ?? 0) === 0
-    return {
-      stage,
-      kind,
-      idle,                                                       // nothing in it and nothing moved in: not used yet
-      share: stage.now.n > 0 ? (stage.now.n / top.value) * 100 : 0,       // % of the well
-      color: { new: 'var(--new)', working: 'var(--working)', done: 'var(--done)', released: 'var(--closed)' }[kind],
-      delay: `${i * 45}ms`,
-    }
-  }),
+  props.stages.map((stage, i) => ({
+    stage,
+    idle: stage.tag_new && stage.now.n === 0 && (stage.moved_in?.n ?? 0) === 0,   // new and still unused
+    share: stage.now.n > 0 ? (stage.now.n / top.value) * 100 : 0,                  // % of the well
+    color: PART_COLOR[stage.kind],
+    delay: `${i * 45}ms`,
+  })),
 )
 </script>
 
@@ -58,13 +52,13 @@ const items = computed(() =>
             >
               <span class="flex h-5 items-center gap-1.5 text-[13px] font-medium text-ink-2">
                 {{ item.stage.label }}
-                <span v-if="item.idle" class="rounded-full bg-track px-[7px] py-px text-[11px] font-semibold text-blue-deep">{{ copy.overview.pipeline.newTag }}</span>
+                <span v-if="item.stage.tag_new" class="rounded-full bg-track px-[7px] py-px text-[11px] font-semibold text-blue-deep">{{ copy.overview.pipeline.newTag }}</span>
               </span>
               <span class="well relative mt-2 flex h-[96px] items-end min-[641px]:h-[150px] border-b border-line-2" aria-hidden="true">
                 <span
                   data-testid="stage-bar"
                   class="bar block w-[46px] rounded-t-[4px]"
-                  :class="{ zero: item.share === 0, flow: item.kind === 'released' }"
+                  :class="{ zero: item.share === 0, flow: item.stage.kind === 'released' }"
                   :style="{ height: item.share ? `max(3px, ${item.share}%)` : '24px', backgroundColor: item.share ? item.color : 'transparent', animationDelay: item.delay }"
                 />
               </span>
@@ -73,16 +67,17 @@ const items = computed(() =>
           </TooltipTrigger>
           <TooltipContent side="top">
             <b>{{ fmt(item.stage.now.n) }}</b>
-            {{ item.kind === 'released' ? copy.overview.pipeline.released(days) : copy.overview.pipeline.stageNow(item.stage.label) }}{{ item.kind === 'done' ? copy.overview.pipeline.done : '' }}
+            {{ item.stage.kind === 'released' ? copy.overview.pipeline.released(days) : copy.overview.pipeline.stageNow(item.stage.label) }}{{ item.stage.kind === 'done' ? copy.overview.pipeline.done : '' }}
+            <span v-if="item.stage.now.url && !item.stage.now.exact" class="mt-0.5 block opacity-80">{{ copy.approx }}</span>
           </TooltipContent>
         </Tooltip>
 
         <div data-testid="stage-moved" class="mt-1.5 min-h-[18px] text-[12.5px] text-ink-2">
-          <template v-if="item.kind === 'released'">{{ copy.overview.pipeline.released(days) }}</template>
-          <template v-else-if="i === 0">{{ copy.overview.pipeline.waitingToStart }}</template>
+          <template v-if="item.stage.kind === 'released'">{{ copy.overview.pipeline.released(days) }}</template>
+          <template v-else-if="item.stage.kind === 'new' && i === 0">{{ copy.overview.pipeline.waitingToStart }}</template>
           <template v-else-if="item.idle">{{ copy.overview.pipeline.notUsed }}</template>
           <template v-else-if="item.stage.moved_in">
-            <b class="font-semibold text-ink"><NumLink :num="item.stage.moved_in">+{{ fmt(item.stage.moved_in.n) }}</NumLink></b> {{ copy.overview.pipeline.moved }}<template v-if="item.stage.reopened">, {{ copy.overview.pipeline.reopened(item.stage.reopened) }}</template>
+            <b class="font-semibold text-ink"><NumLink :num="item.stage.moved_in" data-testid="stage-moved-link">+{{ fmt(item.stage.moved_in.n) }}</NumLink></b> {{ copy.overview.pipeline.moved }}<template v-if="item.stage.reopened">, {{ copy.overview.pipeline.reopened(item.stage.reopened) }}</template>
           </template>
         </div>
       </li>
