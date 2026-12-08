@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-First release. A full-page **Pulse** view at `/pulse` for Redmine 6.1 and 7.0, for every logged-in user, with no tables and no migrations.
+First release. A full-page **Pulse** view at `/pulse` for Redmine 6.1 and 7.0, for every logged-in user, with no database tables and no migrations.
 
 - **Overview:** the pipeline of stages (tickets now, moved in during the period, reopened), tickets waiting on someone and on hold, four gauges (closing pace, tickets kept fresh, security started, initiatives on time), opened and closed per week, stacked bars by tracker (with a Security tracker note) and by team.
 - **Initiatives:** the initiatives of one project grouped by status, with stage, target date, health, owner, impact, sub-tickets by bucket across every project, and updates in the period. A callout counts the active initiatives past their target date and those with sub-tickets, impact chips filter the tables, and a side panel opens at `/pulse/initiatives/<id>`. An active initiative with no target date is neither on time nor late: the Overview sentence names how many are late and how many have no target date.

@@ -2,7 +2,7 @@
 
 Pulse adds a full-page view to Redmine at `/pulse` that shows, in a few seconds, how busy a team is: what is being worked on, what is stuck, what is late, and who carries it. The counts are live, cached for a few minutes, and worked out for whoever is looking, so every number matches what that person can open in Redmine. Every number is a link to the Redmine issue list behind it.
 
-It works on stock Redmine 6.1 and 7.0 and adds no tables, no migrations and no core patches. The page has three tabs (Overview, Initiatives, Team) and is in English.
+It works on stock Redmine 6.1 and 7.0 and adds no database tables, no migrations and no core patches. The page has three tabs (Overview, Initiatives, Team) and is in English.
 
 ## What each page shows
 
